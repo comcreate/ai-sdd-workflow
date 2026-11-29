@@ -59,10 +59,8 @@ Then install the plugin:
 ```
 
 The marketplace repository ([comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow)) holds
-only the catalog. The plugin itself is developed in
-[comcreate/ai-sdd-workflow-dev](https://github.com/comcreate/ai-sdd-workflow-dev), and each release attaches
-the plugin as `sdd-workflow-{VERSION}.zip` to its
-[GitHub Release](https://github.com/comcreate/ai-sdd-workflow-dev/releases). The catalog points at that zip and
+the catalog and the release archives. Each release attaches the plugin as `sdd-workflow-{VERSION}.zip` to its
+[GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases). The catalog points at that zip and
 pins its SHA-256.
 
 ### Method 2: Load from a Release Archive
@@ -71,7 +69,7 @@ Download the release zip (replace `{VERSION}` with the version you want, such as
 extracted `sdd-workflow` directory with `--plugin-dir`:
 
 ```bash
-curl -fLO https://github.com/comcreate/ai-sdd-workflow-dev/releases/download/v{VERSION}/sdd-workflow-{VERSION}.zip
+curl -fLO https://github.com/comcreate/ai-sdd-workflow/releases/download/v{VERSION}/sdd-workflow-{VERSION}.zip
 unzip sdd-workflow-{VERSION}.zip
 claude --plugin-dir ./sdd-workflow
 ```
@@ -110,7 +108,8 @@ The `SDD_LANG` environment variable is automatically set at session start from t
 
 This command automatically:
 
-- Adds the AI-SDD Instructions section to your project's `CLAUDE.md`
+- Adds the AI-SDD Instructions section to your project's `CLAUDE.md` (on a re-run it is rewritten only when the
+  plugin's major.minor version differs, so patch releases leave it untouched)
 - Creates the `.sdd/` root directory. The `requirement/`, `specification/`, `adr/`, and `task/`
   subdirectories are **not** created up front — each appears automatically when the first file is written
   into it
@@ -720,6 +719,8 @@ files.
 "Everything else" covers writes outside the paths above, arbitrary shell commands, the delete commands `git rm` / `rm`,
 and any test or linter invoked directly. `/implement` and `/task-cleanup` pre-approve **no** `Bash` at all, so you are
 asked before each command they run — including `/task-cleanup`'s `git ls-files` and its `git rm` / `rm` deletions.
+Before any of those deletions, `/task-cleanup` checks that the target is a single ticket directory strictly under the
+task root and shows the resolved path in the confirmation.
 
 ### A Pre-Approved Script That Runs Your Project's Commands
 
@@ -1003,12 +1004,20 @@ sdd-workflow/
 │   ├── run-checklist/             # Automated checklist verification
 │   ├── recommend-front-matter/    # YAML front matter recommendation
 │   ├── plan-refactor/             # Refactoring planning
+│   ├── draft-laws/                # Bend law drafting and approval flow
+│   ├── migrate-design-to-adr/     # v4.x design doc → adr/ migration
 │   ├── generate-usecase-diagram/  # Use case diagram generation (sub-skill)
 │   ├── analyze-requirements/      # Requirements analysis (sub-skill)
 │   ├── generate-requirements-diagram/ # Requirements diagram generation (sub-skill)
 │   ├── finalize-prd/              # PRD finalization (sub-skill)
 │   ├── vibe-detector/             # Vibe Coding detection skill
-│   └── doc-consistency-checker/   # Document consistency checker
+│   ├── doc-consistency-checker/   # Document consistency checker
+│   ├── spec-review/               # Review criteria for spec-reviewer (loaded by the agent)
+│   ├── prd-review/                # Review criteria for prd-reviewer (loaded by the agent)
+│   ├── requirement-analysis/      # Procedures for requirement-analyzer (loaded by the agent)
+│   ├── clarification-analysis/    # Procedures for clarification-assistant (loaded by the agent)
+│   ├── front-matter-review/       # Checklists for front-matter-reviewer (loaded by the agent)
+│   └── cross-prd-review/          # Review criteria for cross-prd-reviewer (loaded by the agent)
 │   # Each skill contains:
 │   # ├── SKILL.md                 # Skill definition
 │   # ├── templates/{en,ja}/       # Language-specific templates

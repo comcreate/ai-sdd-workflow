@@ -58,10 +58,8 @@ Claude Code で以下を実行:
 ```
 
 マーケットプレイスのリポジトリ（[comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow)）は
-カタログのみを持ちます。プラグイン本体は
-[comcreate/ai-sdd-workflow-dev](https://github.com/comcreate/ai-sdd-workflow-dev) で開発しており、
-リリースごとに `sdd-workflow-{VERSION}.zip` を
-[GitHub Release](https://github.com/comcreate/ai-sdd-workflow-dev/releases) に添付しています。
+カタログと配布物を持ちます。リリースごとに `sdd-workflow-{VERSION}.zip` を
+[GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases) に添付しています。
 カタログはその zip を参照し、SHA-256 で固定します。
 
 ### 方法 2: リリースの zip から読み込む
@@ -70,7 +68,7 @@ Claude Code で以下を実行:
 展開された `sdd-workflow` ディレクトリを `--plugin-dir` で読み込みます:
 
 ```bash
-curl -fLO https://github.com/comcreate/ai-sdd-workflow-dev/releases/download/v{VERSION}/sdd-workflow-{VERSION}.zip
+curl -fLO https://github.com/comcreate/ai-sdd-workflow/releases/download/v{VERSION}/sdd-workflow-{VERSION}.zip
 unzip sdd-workflow-{VERSION}.zip
 claude --plugin-dir ./sdd-workflow
 ```
@@ -109,7 +107,8 @@ Claude Code で `/plugin` コマンドを実行し、`sdd-workflow` が表示さ
 
 このコマンドは自動的に:
 
-- プロジェクトの `CLAUDE.md` に AI-SDD Instructions セクションを追加
+- プロジェクトの `CLAUDE.md` に AI-SDD Instructions セクションを追加（再実行時は、プラグインの major.minor が
+  異なる場合のみ書き換えます。パッチリリースでは書き換えません）
 - `.sdd/` ルートディレクトリを作成。`requirement/`・`specification/`・`adr/`・`task/` の各サブディレクトリは
   事前には作成**されず**、最初のファイルが書き込まれた時点で自動的に作成されます
 - PRD、仕様書、設計書、決定ログ（ADR）のテンプレートファイルを生成
@@ -709,6 +708,8 @@ claude --debug
 「それ以外すべて」には、上記パス外への書き込み、任意のシェルコマンド、削除コマンド `git rm` / `rm`、
 直接実行するテスト・リンターが含まれます。`/implement` と `/task-cleanup` は `Bash` を**一切事前承認していません**。
 そのため `/task-cleanup` の `git ls-files` と `git rm` / `rm` による削除を含め、実行するコマンドごとに確認が入ります。
+これらの削除の前に、`/task-cleanup` は対象が task ルート直下の単一チケットディレクトリであることを検証し、
+確認画面に解決済みのパスを表示します。
 
 ### プロジェクト側のコマンドを実行する事前承認済みスクリプト
 
@@ -993,12 +994,20 @@ sdd-workflow/
 │   ├── run-checklist/             # チェックリスト自動検証
 │   ├── recommend-front-matter/    # YAML front matter推奨
 │   ├── plan-refactor/             # リファクタリング計画
+│   ├── draft-laws/                # Bend 法則の起案と承認フロー
+│   ├── migrate-design-to-adr/     # v4.x design doc の adr/ 移行
 │   ├── generate-usecase-diagram/  # ユースケース図生成（サブスキル）
 │   ├── analyze-requirements/      # 要求分析（サブスキル）
 │   ├── generate-requirements-diagram/ # 要求図生成（サブスキル）
 │   ├── finalize-prd/              # PRD統合・完成（サブスキル）
 │   ├── vibe-detector/             # Vibe Coding検出スキル
-│   └── doc-consistency-checker/   # ドキュメント整合性チェッカー
+│   ├── doc-consistency-checker/   # ドキュメント整合性チェッカー
+│   ├── spec-review/               # spec-reviewer のレビュー観点（エージェントが読み込む）
+│   ├── prd-review/                # prd-reviewer のレビュー観点（エージェントが読み込む）
+│   ├── requirement-analysis/      # requirement-analyzer の手順（エージェントが読み込む）
+│   ├── clarification-analysis/    # clarification-assistant の手順（エージェントが読み込む）
+│   ├── front-matter-review/       # front-matter-reviewer のチェックリスト（エージェントが読み込む）
+│   └── cross-prd-review/          # cross-prd-reviewer のレビュー観点（エージェントが読み込む）
 │   # 各スキルの構成:
 │   # ├── SKILL.md                 # スキル定義
 │   # ├── templates/{en,ja}/       # 言語別テンプレート

@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.3.4] - 2026-11-30
+
+### Changed
+
+- **Release archive location** - Release zips are now attached to the GitHub Release of the marketplace repository `comcreate/ai-sdd-workflow`, and the catalog points there. The install and update commands are unchanged
+- **Review agents** - The six review agents now load their review criteria and procedures from dedicated skills instead of embedding them. Their names and how you invoke them are unchanged
+- **`sdd-init` CLAUDE.md section update check** - The AI-SDD Instructions section in CLAUDE.md is now considered outdated only when the plugin's major.minor version differs, so patch releases no longer rewrite it
+- **Declared file writes and environment access** - The skills that run helper scripts now state which files they write and which environment variables they read. Documentation only; behavior is unchanged
+
+### Fixed
+
+- **`task-cleanup` delete safety** - The target path is now validated before any `rm` / `git rm`: it must be a single ticket directory strictly under the task root, and the resolved path is shown in the confirmation before deleting
+
 ## [5.3.3] - 2026-11-26
 
 ### Changed
