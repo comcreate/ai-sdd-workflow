@@ -11,11 +11,7 @@
   "plugins": [
     {
       "name": "sdd-workflow",
-      "source": {
-        "source": "archive",
-        "url": "https://github.com/comcreate/ai-sdd-workflow/releases/download/v5.3.4/sdd-workflow-5.3.4.zip",
-        "sha256": "b04be86535a63f102c227ad8d74c7c0b9ca72013a65b65f768256ed447bd452e"
-      },
+      "source": "./plugins/sdd-workflow",
       "description": "A unified plugin supporting AI-driven Specification-Driven Development (AI-SDD) workflow. Prevents Vibe Coding problems and achieves high-quality implementations using specifications as the source of truth. Supports multiple languages via SDD_LANG configuration.",
       "version": "5.3.4",
       "author": {
