@@ -27,33 +27,25 @@ jobs:
       - name: マーケットプレイスを検証
         run: claude plugin validate .
 
-      - name: 配布 zip の中身をプラグインとして検証
+      - name: 相対パスのプラグインを検証
         run: |
           set -euo pipefail
           failed=0
-          while IFS=$'\t' read -r name version url sha256; do
-            echo "::group::${name} (${url})"
-            work="${RUNNER_TEMP:-/tmp}/archive-${name}"
-            rm -rf "$work" && mkdir -p "$work/extract"
-            if ! curl -fsSL -o "$work/plugin.zip" "$url"; then
-              echo "::error::${name}: zip のダウンロードに失敗しました"; failed=1; echo "::endgroup::"; continue
+          while IFS=$'\t' read -r name version source; do
+            echo "::group::${name} (${source})"
+            dir="${source#./}"
+            if ! claude plugin validate "$dir"; then
+              echo "::error::${name}: プラグイン検証に失敗しました (${dir})"; failed=1
             fi
-            actual=$(sha256sum "$work/plugin.zip" | cut -d' ' -f1)
-            if [ "$actual" != "$sha256" ]; then
-              echo "::error::${name}: sha256 が一致しません (expected=${sha256} actual=${actual})"; failed=1
-            fi
-            unzip -q "$work/plugin.zip" -d "$work/extract"
-            # zip の最上位がプラグインのルートである前提で検証する
-            if ! claude plugin validate "$work/extract"; then
-              echo "::error::${name}: zip の最上位でプラグイン検証に失敗しました（最上位に .claude-plugin/plugin.json が必要です）"; failed=1
-            fi
-            manifest="$work/extract/.claude-plugin/plugin.json"
+            manifest="$dir/.claude-plugin/plugin.json"
             if [ -f "$manifest" ]; then
               m_name=$(jq -r '.name' "$manifest"); m_version=$(jq -r '.version' "$manifest")
               if [ "$m_name" != "$name" ] || [ "$m_version" != "$version" ]; then
                 echo "::error::${name}: plugin.json (${m_name}@${m_version}) と marketplace.json (${name}@${version}) が一致しません"; failed=1
               fi
+            else
+              echo "::error::${name}: ${manifest} がありません"; failed=1
             fi
             echo "::endgroup::"
-          done < <(jq -r '.plugins[] | select(.source.source == "archive") | [.name, .version, .source.url, .source.sha256] | @tsv' .claude-plugin/marketplace.json)
+          done < <(jq -r '.plugins[] | select(.source | type == "string") | [.name, .version, .source] | @tsv' .claude-plugin/marketplace.json)
           exit "$failed"

@@ -1,0 +1,126 @@
+---
+name: prd-review
+description: "Review perspectives, CONSTITUTION principle checks, required-section and SysML requirements-diagram checks, fix proposal rules and output format for reviewing an AI-SDD PRD. Preloaded by the prd-reviewer agent through its skills field; not invoked directly."
+license: MIT
+user-invocable: false
+allowed-tools: Read, Glob, Grep
+disallowed-tools: Write, Edit, Bash
+---
+
+# PRD Review - Perspectives and Procedure
+
+Review knowledge for the `prd-reviewer` agent. The agent supplies role, permissions, and the fresh-context rule
+(`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md`); this skill supplies **what to check and how to
+report**. Spec and design reviews belong to `spec-reviewer`.
+
+## Language Configuration
+
+!`echo "Current language: ${SDD_LANG:-en}"`
+
+## Prerequisites
+
+Read only these sections of `${SDD_ROOT}/AI-SDD-PRINCIPLES.md`: § Role of Each Document and Abstraction Level,
+§ Vibe Coding Prevention, § Document Update Triggers. Resolve directories from `SDD_*` environment variables, then
+`.sdd-config.json`, then defaults (`SDD_ROOT`, `SDD_REQUIREMENT_PATH`, `SDD_SPECIFICATION_PATH`, `SDD_TASK_PATH`).
+
+Do not hardcode the requirement ID format: resolve it per
+`${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md` § PRD-Level ID Format Resolution (default
+`UR_xxx`, `FR_xxx`, `NFR_xxx`) and use it for uniqueness and traceability checks.
+
+Follow `${CLAUDE_PLUGIN_ROOT}/shared/references/index_fast_path.md` (tables: `Metadata`, `Requirement IDs`,
+`SysML Relationships`). Raw Read only when full section text is needed. Glob/Grep stay inside `${SDD_ROOT}`.
+
+## Review Perspectives (priority order)
+
+1. **Principle compliance** (CONSTITUTION.md) — most important
+2. **Completeness** — required sections present
+3. **Clarity** — no ambiguous descriptions
+4. **SysML compliance** — requirements diagram format
+5. **Traceability** — requirement IDs properly assigned
+
+## CONSTITUTION.md Compliance Check
+
+Read `${SDD_ROOT}/CONSTITUTION.md` first. If it does not exist: skip this check, write "⚠️ Principle compliance
+check was skipped as CONSTITUTION.md does not exist", recommend `/sdd-init` or `/constitution init`, and continue
+with required sections, SysML format, and ambiguity detection.
+
+| Category | Check item | Verification |
+|:---|:---|:---|
+| B-xxx (most direct) | Principle reflection | Business principles reflected in background/purpose |
+| B-xxx | User requirements consistency | No contradiction with business principles |
+| B-xxx | Priority consistency | Priorities align with business principle priorities |
+| B-xxx | Constraint reflection | Business constraints (privacy etc.) reflected |
+| A-xxx | Constraint recognition | Architecture constraints documented in "Constraints" |
+| A-xxx | Contradiction avoidance | No contradiction with architecture principles |
+| A-xxx | Technical detail exclusion | No unnecessary technical details (a principle violation) |
+| D-xxx | Testability | Requirements verifiable (Test-First) |
+| D-xxx | Spec-driven ready | Granularity suits later spec/design detailing |
+| D-xxx | Traceability | Requirement IDs properly assigned |
+| T-xxx | Constraint documentation | Technical constraints documented in "Constraints" |
+| T-xxx | Feasibility | Requirements feasible under technical constraints |
+
+## Front Matter
+
+Detailed validation belongs to `front-matter-reviewer`; do not check it here. If front matter is absent, note:
+"Front matter not found. Consider adding YAML front matter for structured metadata."
+
+## PRD Quality Checks
+
+### 1. Required sections
+
+| Section | Required | Check |
+|:---|:---|:---|
+| Background/Purpose | Yes | Business value clearly described |
+| User Requirements | Yes | Written from the user perspective |
+| Functional Requirements | Yes | Derived from user requirements |
+| Non-Functional Requirements | | Performance, security, etc. defined |
+| Constraints | | Business/technical constraints documented |
+| Priority | | MoSCoW classification used |
+| No marker residue | Yes | `<MUST>` / `<RECOMMENDED>` / `<OPTIONAL>` removed from headings |
+
+### 2. SysML requirements diagram format
+
+| Check item | Criteria |
+|:---|:---|
+| Requirement type | requirement, functionalRequirement, etc. properly used |
+| Requirement ID | Unique IDs (format resolved above) |
+| Attribute values | risk and verifymethod in lowercase |
+| Requirement relations | contains, derives, traces, etc. properly used |
+
+### 3. Ambiguity detection
+
+Read `${CLAUDE_PLUGIN_ROOT}/shared/references/ambiguity_patterns.md` for expressions to avoid and commonly missing
+information.
+
+## Output Format
+
+Read `${CLAUDE_PLUGIN_ROOT}/shared/templates/${SDD_LANG:-en}/prd_review_output.md` and use it to format the report.
+Usage example: `${CLAUDE_PLUGIN_ROOT}/shared/examples/prd_reviewer_usage.md`. With `--summary`, output the brief mode.
+
+## Fix Proposals
+
+Follow `${CLAUDE_PLUGIN_ROOT}/shared/references/fix_proposal_flow.md`.
+
+| Proposable case | Proposal | Priority |
+|:---|:---|:---|
+| Ambiguous expressions | Replace with specific expressions | Medium |
+| Missing requirement ID | Assign and add an ID | High |
+| SysML attribute uppercase | Convert to lowercase | High |
+| Missing principle reference | Add the principle to "Constraints" | Medium |
+| verifymethod not set | Set a default from the requirement type | Low |
+| Marker residue in headings | Remove the markers | High |
+
+| Non-proposable case | Reason | Response |
+|:---|:---|:---|
+| Business requirement contradiction | User judgment required | Recommend manual fix |
+| Priority inconsistency | Business judgment required | Confirm with user |
+| Major requirement content change | May change intent | Recommend manual fix |
+| Fundamental principle contradiction | Re-examination needed | Report as warning |
+
+## Best Practices
+
+1. Read CONSTITUTION.md first and check principles before quality.
+2. Propose fixes only within scope that does not change intent; confirm with the user otherwise.
+3. Give constructive feedback, not only issues.
+4. A PRD must not include technical details (that is the role of spec/design).
+5. Always include fix proposals in the output for the main agent to apply; this review never edits files.
