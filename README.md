@@ -112,35 +112,44 @@ For plugin details, the CHANGELOG, and releases, see:
 
 ## カタログの更新 / Updating the Catalog
 
-本体リポジトリでリリースタグ `vX.Y.Z` が打たれると、本体リポジトリの release workflow がこのリポジトリの `main` 向けに
-このリポジトリに GitHub Release（配布用 zip を添付）を作成し、`marketplace.json` の `version` / `url` / `sha256` と
-`docs/` 配下の文書を更新する PR を作成します。PR をマージすると利用者に新しいバージョンが
-配布されます。
+本体リポジトリでリリースタグ `vX.Y.Z` が打たれると、本体リポジトリの release workflow が次のことを行います。
 
-When a release tag `vX.Y.Z` is pushed in the main repository, its release workflow creates a GitHub Release (with the
-distribution zip) in this repository and opens a PR against `main` that updates `version` / `url` / `sha256` in
-`marketplace.json` and the documents under `docs/`. Merging that PR delivers the new version to
-users.
+- このリポジトリに GitHub Release を作り、配布用 zip とその SHA-256 を添付する
+- このリポジトリの `main` 向けに PR を作る。PR では次の 3 つを行う:
+  - 検証済みの zip を展開して `plugins/<plugin-name>/` に置き直す
+  - `marketplace.json` の `version` を上げ、`source` を相対パス `./plugins/<plugin-name>` にする
+  - `docs/` 配下の文書を更新する
+
+PR をマージすると、利用者に新しいバージョンが配布されます。
+
+When a release tag `vX.Y.Z` is pushed in the main repository, its release workflow does the following:
+
+- Creates a GitHub Release in this repository and attaches the distribution zip and its SHA-256.
+- Opens a PR against `main` of this repository. The PR does three things:
+  - Extracts the verified zip into `plugins/<plugin-name>/`.
+  - Bumps `version` in `marketplace.json` and sets `source` to the relative path `./plugins/<plugin-name>`.
+  - Updates the documents under `docs/`.
+
+Merging that PR delivers the new version to users.
 
 ### プラグインを追加するとき / Adding a Plugin
 
-`.claude-plugin/marketplace.json` の `plugins` 配列に `archive` ソースのエントリを追加します。`url` にはこのリポジトリの
-GitHub Release に添付した配布用 zip の URL を、`sha256` にはその zip の SHA-256（64 桁の 16 進）を指定します
-（`curl -sL <url> | shasum -a 256` で確認できます）。プラグインのルート（`.claude-plugin/plugin.json` を含むディレクトリ）は zip の先頭か 1 階層下に置きます。
+1. プラグイン本体（`.claude-plugin/plugin.json` を含むディレクトリ）を `plugins/<plugin-name>/` に置きます。
+2. `.claude-plugin/marketplace.json` の `plugins` 配列に、相対パスの `source` でエントリを追加します。
+   `version` は `plugins/<plugin-name>/.claude-plugin/plugin.json` の `version` とそろえます。
 
-Add an entry with an `archive` source to the `plugins` array in `.claude-plugin/marketplace.json`. Set `url` to the
-distribution zip attached to a GitHub Release of this repository, and `sha256` to the SHA-256 of that zip
-(64 hex characters; check it with `curl -sL <url> | shasum -a 256`). Place the plugin root (the directory containing
-`.claude-plugin/plugin.json`) at the top of the zip or one directory down.
+`archive`（zip の URL）などの `source` は使えません。claude.ai の同期が受け付けないためです。CI でも、相対パスでない `source` はエラーになります。
+
+1. Place the plugin itself (the directory containing `.claude-plugin/plugin.json`) at `plugins/<plugin-name>/`.
+2. Add an entry with a relative-path `source` to the `plugins` array in `.claude-plugin/marketplace.json`.
+   Keep `version` in line with `version` in `plugins/<plugin-name>/.claude-plugin/plugin.json`.
+
+Do not use an `archive` (zip URL) or any other `source` type, because the claude.ai sync does not accept them. CI also rejects any `source` that is not a relative path.
 
 ```json
 {
   "name": "<plugin-name>",
-  "source": {
-    "source": "archive",
-    "url": "https://github.com/<owner>/<repo>/releases/download/vX.Y.Z/<plugin-name>-X.Y.Z.zip",
-    "sha256": "<64-char SHA-256 of the zip>"
-  },
+  "source": "./plugins/<plugin-name>",
   "description": "...",
   "version": "X.Y.Z"
 }
@@ -152,6 +161,7 @@ After adding it, validate locally before opening a PR. CI runs the same checks.
 
 ```bash
 claude plugin validate .
+claude plugin validate plugins/<plugin-name>
 ```
 
 ## リポジトリ構成 / Repository Structure
@@ -162,7 +172,11 @@ ai-sdd-workflow/
 │   └── marketplace.json           # プラグインカタログ / Plugin catalog
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                 # カタログの検証 / Catalog validation
+│       └── ci.yml                 # カタログとプラグインの検証 / Catalog and plugin validation
+├── plugins/
+│   └── sdd-workflow/              # 配布するプラグイン本体（リリースの zip を展開したもの） / Distributed plugin (extracted release zip)
+├── docs/
+│   └── sdd-workflow/              # プラグインの README・CHANGELOG（本体リポジトリから写したもの） / Plugin README and CHANGELOG (copied from the main repository)
 ├── LICENSE
 └── README.md
 ```

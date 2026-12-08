@@ -58,10 +58,9 @@ Then install the plugin:
 /plugin install sdd-workflow@comcreate/ai-sdd-workflow
 ```
 
-The marketplace repository ([comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow)) holds
-the catalog and the release archives. Each release attaches the plugin as `sdd-workflow-{VERSION}.zip` to its
-[GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases). The catalog points at that zip and
-pins its SHA-256.
+The catalog in [comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow) points to
+`plugins/sdd-workflow/` in the same repository. Each [GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases)
+also carries the ZIP and its SHA-256 checksum.
 
 ### Method 2: Load from a Release Archive
 
