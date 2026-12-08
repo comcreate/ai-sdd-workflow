@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+## [5.3.5] - 2026-12-08
+
+### 修正
+
+- **レビュー系エージェントとチェック系スキルが起動しない** - 5.3.4 では、レビュー系の 6 エージェント（`prd-reviewer`・`spec-reviewer`・`cross-prd-reviewer`・`front-matter-reviewer`・`requirement-analyzer`・`clarification-assistant`）が、起動時に 「Shell command permission check failed」で止まることがありました。読み込むスキルが言語の表示に ``!`echo ...` `` を使っていたためです。8 スキル（`clarification-analysis`・`cross-prd-review`・`doc-consistency-checker`・`front-matter-review`・`prd-review`・`requirement-analysis`・`spec-review`・`vibe-detector`）でこのコマンドをやめ、出力言語は `SDD_LANG`（既定 `en`）で選ぶ、と本文に書きました。
+
 ## [5.3.4] - 2026-11-30
 
 ### 変更

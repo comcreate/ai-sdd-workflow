@@ -27,6 +27,20 @@ jobs:
       - name: マーケットプレイスを検証
         run: claude plugin validate .
 
+      # claude.ai の同期は archive source を受け付けない（github / url / git-subdir / 相対パスのみ）。
+      # 配布は公開リポに置いたプラグイン本体を相対パスで指す形に統一しているので、それ以外の source は退行として落とす。
+      # 下の「相対パスのプラグインを検証」は文字列の source だけを見るため、この検証がないと archive の項目は素通りする
+      - name: すべてのプラグインが相対パスの source であることを検証
+        run: |
+          set -euo pipefail
+          bad=$(jq -r '.plugins[] | select((.source | type) != "string" or ((.source | startswith("./")) | not)) | .name' .claude-plugin/marketplace.json)
+          if [ -n "$bad" ]; then
+            while IFS= read -r name; do
+              echo "::error::${name}: source が相対パス（./plugins/<name>）ではありません。claude.ai の同期は archive などの source を受け付けません"
+            done <<< "$bad"
+            exit 1
+          fi
+
       - name: 相対パスのプラグインを検証
         run: |
           set -euo pipefail

@@ -14,7 +14,7 @@ Automatically checks consistency between AI-SDD documents (PRD, `*_spec.md`, `ad
 
 ## Language Configuration
 
-!`echo "Current language: ${SDD_LANG:-en}"`
+The `SDD_LANG` environment variable determines the output language (default: `en`).
 
 When reading templates, use the path: `templates/${SDD_LANG:-en}/`
 

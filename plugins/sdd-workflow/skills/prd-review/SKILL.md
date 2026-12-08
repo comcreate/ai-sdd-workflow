@@ -15,7 +15,7 @@ report**. Spec and design reviews belong to `spec-reviewer`.
 
 ## Language Configuration
 
-!`echo "Current language: ${SDD_LANG:-en}"`
+The `SDD_LANG` environment variable determines the output language (default: `en`).
 
 ## Prerequisites
 
