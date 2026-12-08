@@ -15,7 +15,7 @@ how to report**.
 
 ## Language Configuration
 
-!`echo "Current language: ${SDD_LANG:-en}"`
+The `SDD_LANG` environment variable determines the output language (default: `en`).
 
 ## Prerequisites
 

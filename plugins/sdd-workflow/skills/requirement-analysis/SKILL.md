@@ -15,7 +15,7 @@ how to report**. This work outputs proposals only; the main agent applies change
 
 ## Language Configuration
 
-!`echo "Current language: ${SDD_LANG:-en}"`
+The `SDD_LANG` environment variable determines the output language (default: `en`).
 
 ## Prerequisites
 

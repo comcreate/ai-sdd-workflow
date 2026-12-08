@@ -15,7 +15,7 @@ report**. It reviews multiple PRDs side by side and never re-reviews single-docu
 
 ## Language Configuration
 
-!`echo "Current language: ${SDD_LANG:-en}"`
+The `SDD_LANG` environment variable determines the output language (default: `en`).
 
 ## Prerequisites
 
