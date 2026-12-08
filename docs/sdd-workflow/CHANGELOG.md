@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.3.5] - 2026-12-08
+
+### Fixed
+
+- **Review agents and checker skills failed to start** - In 5.3.4, the six review agents (`prd-reviewer`, `spec-reviewer`, `cross-prd-reviewer`, `front-matter-reviewer`, `requirement-analyzer`, `clarification-assistant`) could stop at launch with "Shell command permission check failed", because the skills they preload showed the language with ``!`echo ...` ``. Eight skills (`clarification-analysis`, `cross-prd-review`, `doc-consistency-checker`, `front-matter-review`, `prd-review`, `requirement-analysis`, `spec-review`, `vibe-detector`) no longer run that command; they state that `SDD_LANG` (default `en`) selects the output language.
+
 ## [5.3.4] - 2026-11-30
 
 ### Changed
