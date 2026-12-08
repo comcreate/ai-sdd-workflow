@@ -2,7 +2,7 @@
   "name": "ai-sdd-workflow",
   "metadata": {
     "description": "AI-driven Specification-Driven Development (AI-SDD) workflow plugin marketplace. Supports multiple languages via SDD_LANG configuration.",
-    "version": "5.3.4"
+    "version": "5.3.5"
   },
   "owner": {
     "name": "toshiki.imagawa",
@@ -11,9 +11,13 @@
   "plugins": [
     {
       "name": "sdd-workflow",
-      "source": "./plugins/sdd-workflow",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/comcreate/ai-sdd-workflow/releases/download/v5.3.5/sdd-workflow-5.3.5.zip",
+        "sha256": "3fc0b0003baafff583444deedfd3b3e068ec427ac48f3b277b6274dbb0b079eb"
+      },
       "description": "A unified plugin supporting AI-driven Specification-Driven Development (AI-SDD) workflow. Prevents Vibe Coding problems and achieves high-quality implementations using specifications as the source of truth. Supports multiple languages via SDD_LANG configuration.",
-      "version": "5.3.4",
+      "version": "5.3.5",
       "author": {
         "name": "toshiki.imagawa",
         "url": "https://github.com/ToshikiImagawa"
