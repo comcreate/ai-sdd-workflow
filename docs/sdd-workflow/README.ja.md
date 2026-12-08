@@ -58,9 +58,8 @@ Claude Code で以下を実行:
 ```
 
 マーケットプレイスのリポジトリ（[comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow)）は
-カタログと配布物を持ちます。リリースごとに `sdd-workflow-{VERSION}.zip` を
-[GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases) に添付しています。
-カタログはその zip を参照し、SHA-256 で固定します。
+カタログから同じリポジトリの `plugins/sdd-workflow/` を参照します。リリースごとの ZIP と SHA-256 は
+[GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases) で取得できます。
 
 ### 方法 2: リリースの zip から読み込む
 
