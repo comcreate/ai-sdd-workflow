@@ -21,6 +21,35 @@ tags: []
 
 ---
 
+## Start Record
+
+> Written by `/implement` (the caller) when the run starts, once. `/check-spec` reads it to find what changed since
+> the start (`collect-changes.py`), so keep the labels and the shape below. A resumed run (`--continue`) never
+> rewrites it.
+
+- Start commit: `{git rev-parse HEAD}`
+- Design draft `status`: `approved` (checked on: YYYY-MM-DD; when the person approved it at the start of this run, add "approved by the person's answer at the start, was `{draft|review}`")
+- Design draft `updated`: `YYYY-MM-DD`
+- Checked by (caller): `/implement`
+- Implementer check: `implementer` (adds one line `YYYY-MM-DD checked: approved` at the start of every run, a resumed one included)
+- Uncommitted changes at start (the output of `git status --porcelain`; "none" when there were none):
+  - `{status} {path}`
+
+---
+
+## Stop Points and Decisions
+
+> Written by `/implement` (the caller) after the user answers a stop point. A resumed implementer has no conversation,
+> so it reads its answers here. When an answer changes a spec, the design draft or tasks.md, the drafting side updates
+> that document first and lists it under "Reflected files" (a design draft change also needs the human's approval again).
+
+- YYYY-MM-DD Stop point: {where and why it stopped}
+  - Question: {what was asked of the user}
+  - Answer: {the user's answer}
+  - Reflected files: {paths of the spec / design draft / tasks.md; "none" when none}
+
+---
+
 ## Progress Summary
 
 | Phase                | Status      | Tasks Complete | Started    | Completed  |
@@ -553,14 +582,14 @@ Record execution results of implemented tests.
 
 **Test Cases**: {n} cases
 
-**Result**: ✅ All failed (Red)
+**Result**: ✅ Tests for new behavior all failed (Red); tests that protect existing behavior (regression tests) all passed
 
 **Details**:
 
 | Test Case      | Result                     | Notes                        |
 |:---------------|:---------------------------|:-----------------------------|
-| {Test Case 1}  | ❌ Failed (As expected)    | Failed before implementation (Red) |
-| {Test Case 2}  | ❌ Failed (As expected)    | Failed before implementation (Red) |
+| {Test Case 1} (new behavior)  | ❌ Failed (As expected)    | Failed before implementation (Red) |
+| {Test Case 2} (regression test)  | ✅ Passed (As expected)    | Protects existing behavior; passing was confirmed |
 
 ---
 
@@ -685,7 +714,7 @@ Chronological record of implementation.
 | YYYY-MM-DD 10:00 | Phase 1 Start   | Foundation setup                 |
 | YYYY-MM-DD 11:30 | Phase 1 Complete| Directory structure, type definitions complete |
 | YYYY-MM-DD 12:00 | Phase 2 Start   | Test case creation start         |
-| YYYY-MM-DD 14:00 | Phase 2 Complete| All tests failed (Red)           |
+| YYYY-MM-DD 14:00 | Phase 2 Complete| New-behavior tests failed (Red); regression tests passed |
 | YYYY-MM-DD 14:30 | Phase 3 Start   | Core implementation start        |
 | YYYY-MM-DD 17:00 | Encountered {Problem 1} | {Problem overview}      |
 | YYYY-MM-DD 17:30 | Resolved {Problem 1}    | {Solution}              |

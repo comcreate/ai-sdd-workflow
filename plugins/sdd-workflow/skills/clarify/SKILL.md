@@ -18,9 +18,9 @@ before implementation.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Vibe Coding Prevention, § Document Update Triggers, § Role of Each Document and Abstraction Level
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Vibe Coding Prevention, § Document Update Triggers, § Role of Each Document and Abstraction Level
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 **PRD is out of scope for edits**: Although `allowed-tools` grants `Edit(.sdd/**)`, this skill only edits
 `*_spec.md` / `task/{ticket-number}/design-draft.md`. Never write to `requirement/**` — see
@@ -131,7 +131,7 @@ After receiving user answers, the **main agent (this skill)** applies the integr
 4. **Generate Diff**: Show what was added to specifications
 
 **Note**: The `clarification-assistant` agent outputs integration proposals (target file, section, content). This skill
-applies the actual edits.
+applies the actual edits. Start the agent as a new subagent and pass only the target paths (`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules).
 
 ## Output
 
@@ -200,6 +200,9 @@ The following verifications are automatically performed during clarification:
 | 60-79%        | Recommended to resolve Partial items                   |
 | 40-59%        | Significant specification revision needed              |
 | Below 40%     | Do not start implementation; rebuild the specification |
+
+The 80% line and the actions above are **guides**. Whether to start implementing is the human's decision: report the
+score and the recommended action, and do not act as if the score opens or closes a gate.
 
 ## Notes
 

@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hook_common import (  # noqa: E402
     SOURCE_EXTENSIONS,
+    codex_patch_paths,
     emit_additional_context,
     emit_permission_deny,
     get_project_root,
@@ -33,6 +34,7 @@ from hook_common import (  # noqa: E402
     read_sdd_config_json,
     read_stdin_json,
     relative_to_project,
+    resolve_project_root,
 )
 from naming import validate_naming  # noqa: E402,F401
 
@@ -88,20 +90,24 @@ def maybe_inject_constitution(rel_path: str, project_root: str, sdd_root: str, s
 
 def main() -> None:
     payload = read_stdin_json()
-    file_path = payload.get("tool_input", {}).get("file_path", "")
-    if not file_path:
-        return
+    cwd = get_project_root(payload)
+    if payload.get("tool_name") == "apply_patch":
+        project_root = resolve_project_root(cwd=cwd)
+        if not (Path(project_root) / ".sdd-config.json").is_file():
+            return
+        file_paths = codex_patch_paths(payload, include_removed=False)
+    else:
+        project_root = cwd
+        file_paths = [payload.get("tool_input", {}).get("file_path", "")]
 
-    project_root = get_project_root(payload)
-    # Files outside the project are explicitly out of scope (issue #151): with an
-    # absolute .sdd-config.json "root" the documents live outside the project,
-    # and this hook cannot validate them. The decision lives in
-    # hook_common.is_within_project so future external-root support changes
-    # one place; session-start.py warns the user about the limitation.
-    if not is_within_project(file_path, project_root):
-        return
-    rel_path = relative_to_project(file_path, project_root)
-    if not rel_path:
+    # プロジェクト外のファイルは既存フックと同様に対象外とする。
+    rel_paths = []
+    for path in file_paths:
+        if path:
+            relative = relative_to_project(path, project_root)
+            if relative:
+                rel_paths.append(relative)
+    if not rel_paths:
         return
 
     # Read .sdd-config.json once and share it, rather than letting each of
@@ -111,17 +117,19 @@ def main() -> None:
     paths = load_sdd_paths(project_root, raw_config)
 
     ignore_patterns = load_naming_ignore_patterns(project_root, raw_config)
-    error = validate_naming(
-        rel_path, paths.requirement_prefix, ignore_patterns
-    )
-    if error:
-        emit_permission_deny("PreToolUse", error)
-        return
+    for rel_path in rel_paths:
+        error = validate_naming(rel_path, paths.requirement_prefix, ignore_patterns)
+        if error:
+            emit_permission_deny("PreToolUse", error)
+            return
 
-    if not Path(rel_path).is_relative_to(paths.root):
-        maybe_inject_constitution(
-            rel_path, project_root, paths.root, payload.get("session_id", ""),
-        )
+    for rel_path in rel_paths:
+        path = Path(rel_path)
+        if path.suffix in SOURCE_EXTENSIONS and not path.is_relative_to(paths.root):
+            maybe_inject_constitution(
+                rel_path, project_root, paths.root, payload.get("session_id", ""),
+            )
+            break
 
 
 if __name__ == "__main__":

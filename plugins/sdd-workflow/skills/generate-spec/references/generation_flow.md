@@ -1,5 +1,8 @@
 # Generation Flow
 
+In `--ci` mode, steps 6, 6a, 8 and 8a still call the reviewers, but apply no fix and skip the re-check: every
+fix proposal is listed in the output as "not applied (CI)".
+
 ```
 1. Analyze input content
    |
@@ -16,36 +19,36 @@
    |
 4. Check existing documents
    |- If PRD exists: Pre-load and understand requirements
-   |- If spec/design exists: Confirm overwrite (auto-approve if --ci)
+   |- If spec/design exists: Confirm overwrite (--ci: overwrite only the target file)
    |
 5. Generate and save abstract specification (Specify)
    |
-6. Spec principle compliance check with spec-reviewer (skip if --ci)
+6. Spec principle compliance check with spec-reviewer (--ci: report fixes, apply none)
    |- Call spec-reviewer agent (--summary option)
    |- **Target**: {feature-name}_spec.md only (Design Doc not yet generated)
    |- Check CONSTITUTION.md compliance (Architecture/Development principles focus)
-   |- On violation detection: Review fix proposals and apply approved fixes (main agent)
-   |- After fix, re-check
+   |- On violation detection (interactive only): Review fix proposals and apply approved fixes (main agent)
+   |- After fix, re-check (interactive only)
    |
-6a. Front matter validation with front-matter-reviewer (skip if --ci)
+6a. Front matter validation with front-matter-reviewer (--ci: report fixes, apply none)
    |- Call front-matter-reviewer agent
    |- **Target**: {feature-name}_spec.md
-   |- On issue detection: Apply fixes (main agent)
+   |- On issue detection (interactive only): Apply fixes (main agent)
    |
 7. Confirm Design Doc generation (always generate if --ci)
    |- Ticket number resolved: Generate and save draft to task/{ticket-number}/design-draft.md (Plan)
    |- Technical info present: Generate and save (Plan)
    |- No technical info: Confirm whether to skip
    |
-8. Design Doc principle compliance check with spec-reviewer (skip if --ci)
+8. Design Doc principle compliance check with spec-reviewer (--ci: report fixes, apply none)
    |- Call spec-reviewer agent (--summary option)
    |- **Target**: task/{ticket-number}/design-draft.md only (Spec already checked in step 6)
    |- Check CONSTITUTION.md compliance (Technical constraints/Architecture focus)
-   |- On violation detection: Review fix proposals and apply approved fixes (main agent)
-   |- After fix, re-check
+   |- On violation detection (interactive only): Review fix proposals and apply approved fixes (main agent)
+   |- After fix, re-check (interactive only)
    |
-8a. Front matter validation with front-matter-reviewer (skip if --ci)
+8a. Front matter validation with front-matter-reviewer (--ci: report fixes, apply none)
    |- Call front-matter-reviewer agent
    |- **Target**: task/{ticket-number}/design-draft.md
-   |- On issue detection: Apply fixes (main agent)
+   |- On issue detection (interactive only): Apply fixes (main agent)
 ```

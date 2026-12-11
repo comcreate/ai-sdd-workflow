@@ -36,7 +36,7 @@ This skill operates in two modes:
 
 **Read the following reference guides before generation:**
 
-- `references/mermaid_notation_rules.md` - Mermaid notation rules for requirements diagrams
+- `references/mermaid_requirement_diagram.md` - Mermaid `requirementDiagram` syntax rules
 - `references/requirements_diagram_components.md` - SysML requirements diagram component definitions
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md` - PRD-level ID format resolution
   algorithm and defaults, used in Generation Rules Step 0

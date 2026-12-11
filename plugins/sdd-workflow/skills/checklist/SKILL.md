@@ -17,9 +17,9 @@ draft, and task breakdowns.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Vibe Coding Prevention
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Vibe Coding Prevention
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Language Configuration
 
@@ -132,8 +132,8 @@ From each document, extract checkable items:
 
 | Extract Item                          | Purpose                     |
 |:--------------------------------------|:----------------------------|
-| Functional Requirements (FR-xxx)      | Verify feature completeness |
-| Non-Functional Requirements (NFR-xxx) | Verify quality attributes   |
+| Functional Requirements (FR_xxx)      | Verify feature completeness |
+| Non-Functional Requirements (NFR_xxx) | Verify quality attributes   |
 | Acceptance Criteria                   | Verify business value       |
 
 **From Abstract Specification**:
@@ -168,7 +168,7 @@ skip these items when neither exists):
 Transform extracted points into actionable checklist items:
 
 **Basis disclosure (required per item)**: State which document and which specific statement each item
-was derived from (e.g. "spec §4.2 FR-003", "design §6 Architecture"). An item may legitimately be
+was derived from (e.g. "spec §4.2 FR_003", "design §6 Architecture"). An item may legitimately be
 synthesized from a general QA concern implied by an implementation component's existence rather than
 quoted from a document (e.g. "config input fallback behavior" inferred from a config-loading module) —
 that is not fabrication, but say so explicitly ("synthesized from: ...") instead of implying it was
@@ -193,7 +193,7 @@ extracted verbatim. This basis line is what lets a reviewer tell "extracted" apa
 
 | Category                  | Purpose                           | Examples                                       |
 |:--------------------------|:----------------------------------|:-----------------------------------------------|
-| **Requirements Review**   | Verify all requirements addressed | FR-xxx coverage, NFR-xxx validation            |
+| **Requirements Review**   | Verify all requirements addressed | FR_xxx coverage, NFR_xxx validation            |
 | **Specification Review**  | Verify spec completeness          | API signatures, data models, law proof (CHK-205) |
 | **Design Review**         | Verify design quality             | Architecture patterns, tech stack              |
 | **Implementation Review** | Verify code quality               | Code structure, naming conventions             |

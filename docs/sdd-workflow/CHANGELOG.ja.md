@@ -9,6 +9,65 @@
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-11
+
+**注意**: このリリースは、`/implement` と `/check-spec` を、不具合修正として、厳しくする。承認されていない設計ドラフト、
+`--ci` での曖昧な spec、実装ログのない `--ci --ticket` の実行は、これまで通っていたが、今は止まる・失敗する。CI でこれらを
+使っている場合や、`status` のない設計ドラフトを使っている場合は、下の「修正」の各項目を読むこと。各項目に、対応を書いた。
+
+### 追加
+
+- **新しい文脈になった `implement` と `check-spec` の eval ケース** - `evals/` に 10 ケースを追加（`implement` 8 件、`impl-spec-check` 2 件）。設計ドラフトがない、または front matter のない場合は `/implement` が止まること、`status` が `draft` の設計ドラフトでは `/implement` が承認するかを尋ねること（`--ci` では、尋ねずにエラー終了する）、サブエージェントを起動できないときは、その場で実装せずに止まること、`--dry-run` は何も変えないこと、`--continue` は記録された答えを読むこと、`/check-spec` は、変更一覧を書き出せないときに「確認できなかった」と報告し「計画の範囲内」とは言わないこと、`/implement --ci` は仕様が曖昧なとき解釈を選ばずに報告して `/clarify` を促しエラー終了すること、`/check-spec --ci --ticket N` は実装ログがないときエラー終了することを確かめる。スイートは 7 feature・42 ケースになった。
+- **`/task-breakdown` が `tasks.md` を新しい文脈でレビューする** - `tasks.md` を保存したあと、新しい読み取り専用の `readiness-reviewer` エージェント（新スキル `readiness-review` と出力テンプレート付き）を、`tasks.md` と設計ドラフトのパスだけを渡して起動する。実装する側が設計の判断をせずに始められるかを確かめ、決まっていない選択・曖昧な完了条件・文書どうしの矛盾・依存の順序・設計の網羅を報告する。対話では、利用者が採った修正だけを適用する。`--ci` では何も適用せず「未適用（CI）」として並べ、サブエージェントを起動できないときはエラー終了する。
+- **`check-spec` 用の `collect-changes.py`** - 実装ログに記録した開始時点のコミットからの変更ファイルの一覧と差分を、`.sdd/.cache/check-spec/` に書き出す新しいスクリプトを追加（`skills/check-spec/scripts/`）。実装の前から未コミットだった変更は分けて書き、200 KB を超える差分は印を付けて切り詰める。`--verify` は、レビューの直前にコミットと作業ツリーの指紋を照合し、結果を `meta.json` の `verified` に書く。これにより、読み取り専用のレビュー担当が git を実行せずに変更を読める。実装と spec のずれの確認を新しい文脈へ移す作業の第 1 段で、まだどのスキルからも呼ばれない。
+- **PRD テンプレートに背景・ユーザー要求・MoSCoW 優先度と子 PRD の規則を追加** - PRD テンプレート（en/ja）に、背景・目的、ユーザー要求（4.1）、優先度（MoSCoW、4.6）の節を追加し、非機能要求と制約事項を必須にした。機能要求は 4.2、非機能・インターフェース・設計制約は 4.3〜4.5 に移る。親 PRD の下に置く子 PRD の規則（必須節を省かない、要求図で親とつなぐ、子の要求 ID を親の ID から作る（親 `FR_006` の子は `FR_006_01`。子の要求の種別は変えず、親に同じ種別の要求がなければ詳細化している親要求の番号を借りる。例: 親 `FR_006` を詳細化する非機能要求は `NFR_006_01`。ファイル内スコープの ID を使う既存の子 PRD は、`prd-reviewer` が移行の推奨として報告する）、ファイルをまたぐ参照にファイル名を付ける、親子対応表を置く、技術詳細を書かない）も加えた。`prd-reviewer` も同じ項目を確認する。
+- **Codex 対応** - 公開マーケットプレイスから `sdd-workflow` を導入し、共通の AI-SDD スキルを使えるようにした。`sdd-init` は `AGENTS.md` と文書のひな形を用意する。フックを有効にすると、文書インデックスの同期、曖昧な入力の検知、`apply_patch` による編集の検査を行う。
+
+### 変更
+
+- **Requirement と Specification のテンプレートを役割で分けた** - Requirement（PRD）のテンプレートは要件定義書を兼ねる。冒頭に ID 体系の表（UR = ユーザー要求、FR / NFR / IR / DC = 要件）と派生例を置き、すべての要件に**受け入れ条件**（合否判定基準。Specification の Given / When / Then の受け入れ基準とは別）を持たせ、現状の課題・成功指標（推奨）、ステークホルダー・ペルソナ、リリース範囲（任意）を加え、「要求図の読み方」は任意の 1 表に縮めた。Specification のテンプレート（`generate-spec`）は要件を定義しなくなった。「要求定義」（`FR-001` / `NFR-001` の表）を削除し、要件と仕様の対応表、要件 ID ごとの仕様（前提条件・事後条件、正常系、状態遷移、入力条件、エラー、境界値、Given / When / Then の受け入れ基準。NFR は外から観測できる振る舞いと測定条件）、`pkg` / `class` 列の API 表の代わりの操作一覧（操作名・入力・出力・エラー）、型定義の代わりの言語非依存のデータ項目、コード断片の代わりのシナリオ表、振る舞いに影響する制約だけの節、任意の操作仕様、記入例を置く。**仕様 ID は `SPEC_` + 要件 ID**（`SPEC_FR_001`）。1 つの要件の仕様を分けるときは大文字の英字を付け（`SPEC_FR_001_A`）、数字は付けない（子の要件 `FR_001_01` から導いた `SPEC_FR_001_01` と紛れるため）。要件 ID の綴りはどこでも `FR_001`（`FR-001` はもう使わない）。`plan-refactor` の逆生成 spec テンプレート、spec レビューの出力テンプレート、`spec-reviewer` / `generate-spec` の指示、AI-SDD の原則、`id_conventions` の例（新しい `spec` キー）も合わせ、`sdd_index.py` は `SPEC_` の ID を索引に載せる。Specification では、FR・NFR（Requirement に NFR があれば NFR の節は必須）・IR（操作一覧に `SPEC_IR_001` として書く）のすべてに仕様が必要で、「Requirement のみ」と書けるのは設計制約（DC）だけ。`plan-refactor` の逆生成 spec テンプレートも同じ構成（仮の要件 ID ごとの観測された振る舞い・操作一覧・データ項目）にし、依存関係・主要ファイル・アーキテクチャパターンは持たない（設計ドラフトに残し、決定だけが ADR に入る）。**移行**: `FR-001` の表を持つ既存の spec は引き続き読める。レビューは移行の推奨（定義を PRD へ移し、PRD の各 ID を `SPEC_` の ID に対応させる）として報告し、エラーにはしない。Design と ADR のテンプレートは変えていない。spec から外した「どうやって作るか」（NFR の実現方法・データモデル・インターフェース定義）は、Design ドラフトの既存の節に書く。
+
+- **AI-SDD の原則が 4 つの役割を書く** - `AI-SDD-PRINCIPLES.source.md` の「Drafting, Review and Approval」が、起草（メインセッション）・レビュー（新しい文脈）・実装（新しい文脈の `implementer` エージェント。人間が設計ドラフトを `approved` にしてから始める）・承認（人間）の 4 つを分け、エージェントとコマンドの表に `readiness-reviewer`・`impl-reviewer`・`implementer` を載せた。リスクレベル・推奨開始フェーズ・明確度スコアは目安であり、実装を始めるかは人間が決める、と書く。
+- **実装を始めるか、spec を `approved` にするかは、人間が決める** - `vibe-detector` と `clarify` は、リスクレベル・推奨開始フェーズ・明確度の 80% の線を、関門ではなく目安として扱い、実装を始めるかは人間が決めると書く（`SKILL.md`、日英のレポートのテンプレート、応答の流れ）。`task-cleanup` は、spec の `status` を `approved` にする提案までを行い、`status` は変えない。`--ci` では、提案を保留として記録し、エラーにはしない。`post-tool-use.py` の docstring は、リマインダーを「実装と spec のずれの確認の促し」と説明する（動作は変えない）。
+- **新しい文脈のルールが、すべてのレビュー・検査・実装に及ぶ** - `shared/references/fresh_context_principle.md` が、新しい文脈で動かす対象（既存のレビュー 6 エージェント、`readiness-reviewer`、`impl-reviewer`、`implementer`、fork する `doc-consistency-checker`・`run-checklist`・`constitution-validate`）、停止の条件（設計ドラフトが `approved` でない `implementer` を含む）、新しい文脈を作れないときの扱いの表（止めて報告する。呼び出した会話の中で代行しない。`--ci` はエラー終了）を持つようになった。`verified: false` のまま `impl-reviewer` を起動した `check-spec` は `--ci` でエラー終了する（チケットも実装ログもない `not-applicable` は、エラーにしない）。`task-cleanup` の「spec を `approved` にする提案」は、`--ci` でも保留の提案のまま。Codex の実行ガイド（`codex_runtime.md`）は、これらの工程について「現在のセッションで同じ観点を適用する」とは言わず、止まって利用者に実行方法を確認する。
+- **`run-checklist`・`doc-consistency-checker`・`/constitution validate` が新しい文脈で動く** - `run-checklist` と `doc-consistency-checker` は `context: fork` で動く。実装した人・起草した人の会話を引き継がない fork した文脈なので、判定は「テストは通した」といった申告ではなく、ツールの結果と文書から決まる（`doc-consistency-checker` は読み取り専用のまま）。`/constitution validate` は、現在の会話の中では検証せず、新しいスキル `constitution-validate`（fork・読み取り専用）を呼んで、その報告を中継する。fork した文脈を作れないときは、その場で代行せず、検査を実行しなかったと報告する（`run-checklist` は `--ci` でエラー終了。`/constitution` には `--ci` がないので、非対話の呼び出し側は「検証を実行しなかった」を失敗として扱う）。fork した `run-checklist` は質問できないので、機能名がないと、どのモードでもエラーになる（これまでは、対話では尋ねた）。機能名（とチケット番号）を渡すこと。`validate-files.py` を事前承認するのは、`constitution` ではなく `constitution-validate` になった。
+- **`/implement` が実装を新しい文脈で行う** - `/implement` は、前提の確認、設計ドラフトの `status` が `approved` であることの確認（承認前なら利用者に尋ねる）、実装ログへの開始時点のコミット（と開始前から未コミットだった変更）の記録を行い、新しい `implementer` エージェント（新スキル `implement-execution`）を新しいサブエージェントとして起動し、その停止点を利用者に中継する。エージェントは、設計ドラフト・`tasks.md`・そこから参照される文書・コードだけを根拠にし、最初に承認を自分でも確かめ、利用者には質問できない（仕様の曖昧、計画に載っていない仕様とのずれ、失敗が続くテストでは止まって報告する）。spec の本文は変更しない。利用者の答えは実装ログ（「停止点と判断」）に書かれ、新しい `implementer` が `--continue` で再開する。設計ドラフトの `status` が `draft` / `review` のときは、`/implement` が、いま承認するかを利用者に尋ね（利用者の答えだけが `status: approved` にする。`--ci` では、尋ねずにエラー終了し、`--dry-run` では、尋ねず・書き換えない）、設計ドラフトが無い・front matter がない・`status` が `deprecated` などのときは実行が止まり（`--ci` ではエラー終了）、サブエージェントを起動できないときも、その場で実装せずに止まる。`/implement` が事前承認するのは、読むだけの `git rev-parse` と `git status` だけ。`--ci` で仕様が曖昧なときは、エージェントが「いちばん仕様に近い解釈」を選んで続けるのをやめ、仕様どおりに止めて、エラー終了する。これまでの `/implement --ci` の挙動が変わる。
+- **`implement` の段階規則** - Tests 段階: 新しい振る舞いを求めるテストは失敗（Red）、回帰テストは成功してから Core 段階に進む。Integration 段階: 既存コードとの統合テストを通過させる。仕様不整合のエラー報告は、実装の段階から spec を変更する選択肢を挙げなくなった。
+- **`/check-spec` が実装の確認を新しい文脈で行う** - `/check-spec` は、spec ↔ 実装の比較と、変更が計画（tasks.md・設計ドラフト）の範囲に収まっているかの確認を、新しい読み取り専用の `impl-reviewer` エージェント（新スキル `impl-review` と出力テンプレート付き）に任せる。渡すのはパスだけで、spec・設計ドラフトと、`collect-changes.py` が `.sdd/.cache/check-spec/` に書き出した変更一覧・差分。レビューの直前に、スクリプトがコミットと作業ツリーを照合し直し、照合に通らないとき、または開始時点のコミットや計画が見つからないときは、変更を範囲内とは扱わずに「確認できなかった」と報告する（`--ci` ではエラー終了。チケットも実装ログもまったくない、つまり実装中ではないときは、計画の確認は「対象なし」と報告し、`--ci` でも失敗しない）。スキル自身は、これまでどおり実装もドキュメントも変更しない（`disallowed-tools: Write, Edit`）。任意機能の Serena MCP のシンボル解析は、引き続き使える。Serena が `serena` という名前で設定されていれば、`impl-reviewer` が、読み取り専用の 3 つの道具（`find_symbol`・`find_referencing_symbols`・`get_symbols_overview`）を使う。書き換える道具は渡さない。
+- **`prd-reviewer` が PRD の文を中身で判定する** - 技術用語の有無に加えて、各文に「利用者に見えるか」「やり方を 1 つに決めていないか」の 2 つの判定を当てる。移す内容の行き先（spec / design draft / CONSTITUTION.md）を提案し、行き先の文書がまだないときは持ち越す内容として一覧に残す。UR・FR・NFR・ユースケースの分類と PRD 内の整合も確認する。文言の指摘と判断が要る指摘を分けて報告し、前回のレポートの指摘を再確認できる。
+- **`cross-prd-reviewer` が粒度と疎結合を確認する** - PRD 間でユースケース・FR・UR の大きさをそろえる観点と、1 つの要求が兄弟 PRD に分かれていないかを見る観点を追加した。より厳しい文書規則（兄弟 PRD 同士は参照しない、上流は下流を知らない、機能単位の ID の入れ子、目次と用語集を PRD の外に置く）は、CONSTITUTION.md が採用しているときだけ適用する。
+- **`--ci` で上書きする範囲を明記** - `generate-prd`・`generate-spec`・`sdd-init`・`recommend-front-matter`・`plan-refactor` の説明に、`--ci` が省くのはスキル自身の質問だけで、上書きするのはそのスキルが生成するファイルだけであることを書いた。挙動は変えていない。
+- **図の記法を、その図を描くスキルに置く** - Mermaid 記法ガイドを図の種類で分けました。フローチャートは `generate-usecase-diagram`、`requirementDiagram` は `generate-requirements-diagram`、クラス図とシーケンス図は `generate-spec` に置きます。ユースケース図ガイドと SysML 要求図の構成要素も、同じ 2 つの図のスキルに移しました。`generate-prd`・`analyze-requirements`・`requirement-analyzer` の観点は、3 本のガイドをすべて読み込むのをやめ、描く図の資料だけを読みます。
+- **`--ci` でもレビューを省かない** - `generate-spec` と `generate-prd` は、`--ci` でも `spec-reviewer` / `prd-reviewer` / `front-matter-reviewer` を動かします。修正案は適用せず「未適用（CI）」として出力に並べ、サブエージェントを起動できないときはエラーで終えます。レビューエージェントを呼ぶスキルは `shared/references/fresh_context_principle.md` の呼ぶ側の規則に従い、毎回新しいサブエージェントを起動して、ファイルのパスだけを渡します。
+- **原則に起草・レビュー・承認の分担を追記** - `AI-SDD-PRINCIPLES.md` に起草・レビュー・承認の分担を書きました。メインセッションが起草し、新しいコンテキストのレビューエージェントが文書だけを見て確認し、人間が承認します。
+- **`vibe-detector` がリスクレベルを 1 行で示す** - テンプレートのリスクレベルの行を 1 回だけ、レベルを 1 つに置き換えて出します。別の行で繰り返したり、文中に移したりしません。
+- **`front-matter-reviewer` が未確認の `impl-status` を必ず報告する** - spec や設計ドラフトの `impl-status` が `in-progress` / `implemented` のとき、コードとの一致は確認していない旨を info として報告し、`/check-spec` を案内します。ユーザーへの質問には回しません。
+- **`front-matter-reviewer` が status 伝播を報告する条件を明記** - 下流が `approved` で、`depends-on` 先の上流の `updated` が下流より新しいときに info として報告します。
+- **共有の参照資料を直接パスで読む** - 各スキルの `references/` から `shared/references/` へのシンボリックリンクを削除しました。共有資料は `${CLAUDE_PLUGIN_ROOT}/shared/references/<file>` で直接読みます。`generate-prd` は参照資料をキャッシュへコピーしなくなりました（`GENERATE_PRD_REFERENCES` を削除）。
+- **`sdd-init` が、読む環境を宣言する** - `sdd-init/SKILL.md` に、スクリプトが読む環境変数（`SDD_LANG`・`SDD_ROOT`・`CLAUDE_PROJECT_DIR`・`CLAUDE_PLUGIN_ROOT`・`CLAUDE_ENV_FILE`）と、書き込むファイルを書いた。認証情報や、ほかの環境変数は読まない。
+
+### 修正
+
+- **`/implement` は、承認された設計ドラフトからだけ始まる** - 実装を始める前に、人間が設計ドラフトを承認することは、AI-SDD の
+  ワークフローの前提だが、`/implement` はそれを確かめず、設計ドラフトの `status` が何でも（`draft` でも、front matter のない
+  設計ドラフトでも）始めていた。今は、`status` が `approved` のときだけ始まる。`draft` / `review` のときは、対話では、
+  タイトル・更新日・現在の `status` を示して、いま承認するかを尋ねる（`approved` にするのは、あなたの答えだけで、承認しなければ、
+  何も変えずに止まる）。`--ci` は、尋ねずにエラー終了し、`--dry-run` は、尋ねず・書き換えない。front matter がない、`status` が
+  `deprecated` などのときは止まる（`--ci` ではエラー終了）。対応: 設計ドラフトを見直して `status: approved` にする
+  （v4.x の `*_design.md` は、`status` のある front matter が要る）
+- **`/implement --ci` は、曖昧な spec で止まる** - spec は、曖昧なら止めて明確化を促すことを求めているが、`--ci` では、
+  エージェントが「いちばん仕様に近い解釈」を選び、前提を記録して続けていた。今は、仕様が曖昧な場合を含む、エージェントの
+  すべての停止点で、報告のあと、エラー終了する。対応: 先に曖昧さを解消する（`/clarify`）か、対話で実行する
+- **`/check-spec --ci --ticket N` は、変更を確認しないまま通らない** - 承認された計画との比較なしで成功していた。今は、変更を
+  確認できないとき（実装ログがない、複数ある、計画がない、確認の途中で作業ツリーが変わった）に、エラー終了する。チケットの
+  指定も実装ログもないとき（実装中でない状態。たとえば `/task-cleanup` のあと）は、計画の確認を「対象なし（未検査）」と
+  報告し、失敗にはしない。対応: 先にそのチケットで `/implement` を実行して実装ログを作る、古いログを消す、または `--ticket` を
+  付けずに spec の整合だけを確認する
+- **`/implement` のテンプレートを、実際のオプションと Tests 段階の規則に合わせた** - `phase_execution_order.md`（日英）が、存在しない `--phase` オプションを書いていた。`/implement` が受け付ける `--start-from phase-<n>` に直した。`implementation_log_template.md`（日英）の Phase 2 の結果は、すべてのテストが失敗（Red）と書いていた。新しい振る舞いのテストは失敗（Red）、回帰テストは成功を記録する形に直した。
+- **フックが Python 3.8 で読み込める** - `hook_common.py` が関数の宣言に `list[str]` を使っており、Python 3.8 で import すると `TypeError` になって、すべてのフックが止まっていた。`typing.List` を使うように直した。
+- **spec 更新のリマインダーが、実装の実行に spec の編集を促さない** - 対応する spec のあるソースを編集したあとの `PostToolUse` のリマインダーは、「仕様を更新してください」と促していた。`/implement` は spec の本文を編集しない（`implementer` が、差分を利用者に報告する）ため、リマインダーでそう伝え、`/implement` の外では、更新するか更新を提案するよう案内する。
+- **Claude Code の導入手順** - インストールコマンドにカタログ名 `ai-sdd-workflow` を指定するよう修正した。
+
 ## [5.3.5] - 2026-12-08
 
 ### 修正

@@ -25,6 +25,8 @@ Use this structure only when `templates/${SDD_LANG:-en}/risk_report.md` does not
 
 ## Recommended Actions
 
+> The risk level and the starting phase are guides. Whether to start implementing is the human's decision.
+
 1. {Specific action to clarify requirements}
 2. {Specific action...}
 

@@ -41,6 +41,7 @@ requirements diagram are sections **inside** it — do not report them as separa
 
 - [ ] Verify generated PRD content matches business requirements
 - [ ] Verify uniqueness of requirement IDs (format resolved from `id_conventions` in `.sdd-config.json`)
+- [ ] Verify each requirement (FR / NFR / IR / DC) has an acceptance condition that gives a pass/fail judgment
 - [ ] Verify priority (MoSCoW) classification is appropriate
 - [ ] Align with stakeholders
 

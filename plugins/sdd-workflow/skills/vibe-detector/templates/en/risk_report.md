@@ -38,18 +38,20 @@ This template is the output format for Vibe Coding risk detection.
 
 ### Recommended Actions
 
+> The risk level and the starting phase are guides. Whether to start implementing is the human's decision.
+
 **For High Risk**:
 
 1. Confirm clarification items above with user
 2. Create specifications with `/generate-spec`
-3. Start implementation after spec review
+3. After spec review, the human decides whether to start implementation
 
 **For Medium Risk**:
 
 1. Confirm ambiguous points with a user
 2. Update specifications as needed
-3. Start implementation
+3. The human decides whether to start implementation
 
 **For Low Risk**:
 
-- Can start implementation
+- Implementation can be started (the human decides whether to start)

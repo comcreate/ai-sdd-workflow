@@ -18,9 +18,9 @@ alternatives into `${CLAUDE_PROJECT_DIR}/${SDD_ADR_PATH}/{feature}.md` (append-o
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Knowledge Asset Persistence Management, § Architecture Decision Record, § Document Persistence Rules
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Knowledge Asset Persistence Management, § Architecture Decision Record, § Document Persistence Rules
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Tool Permissions
 
@@ -223,15 +223,15 @@ user confirmation. Record the outcome (updated / deferred / not applicable) for 
 ### 7. Update Front Matter in Related Documents
 
 Independent of step 6 — do not wait for the spec-update decision to perform these edits. Before deleting task
-files, update front matter in related documents if they have YAML front matter. See `references/front_matter_task.md`
-for task fields and `references/front_matter_spec_design.md` for design fields.
+files, update front matter in related documents if they have YAML front matter. See `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_task.md`
+for task fields and `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_design.md` for design fields.
 
 | Action | Description |
 |:-------|:------------|
 | **Update/create `adr` front matter** | Set the fields defined for `type: "adr"` in `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_reference.md` (`id`, `title`, `status` — always `"approved"` at write time — `created`, `updated`, `sdd-version` — read `version` from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` — plus `depends-on` and `ticket` set to the identifier recorded in step 1). **Leave `supersedes` / `superseded-by` alone**: they retire a whole decision-log **file** (feature renamed, split or merged), not one entry. A decision that reverses an earlier one is recorded by the new entry's `Supersedes` item in step 5, and never by rewriting `status` to `deprecated` |
 | **Update design doc `updated`** | Only if this skill actually edited the related design doc (e.g. the `ticket` fallback below): set `updated` to the current date. Do not bump it on a document left untouched |
-| **Set design doc `ticket` (fallback)** | Only if no `adr` entry was created/updated above (this project's generation has no `adr/` concept, or step 5 found nothing to integrate) and the related design doc still exists as a persistent document (a v4.x `specification/*_design.md`, not a temporary `task/{ticket-number}/design-draft.md` that will itself be deleted): set its `ticket` field to the identifier recorded in step 1, per `references/front_matter_spec_design.md`. This is the fallback link once `task/` is gone. Editing this field is the **only** change this skill makes to a v4.x design doc — it never deletes, rewrites or migrates it |
-| **Update spec `status`** | Consider updating to `"approved"` if implementation validates the spec |
+| **Set design doc `ticket` (fallback)** | Only if no `adr` entry was created/updated above (this project's generation has no `adr/` concept, or step 5 found nothing to integrate) and the related design doc still exists as a persistent document (a v4.x `specification/*_design.md`, not a temporary `task/{ticket-number}/design-draft.md` that will itself be deleted): set its `ticket` field to the identifier recorded in step 1, per `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_design.md`. This is the fallback link once `task/` is gone. Editing this field is the **only** change this skill makes to a v4.x design doc — it never deletes, rewrites or migrates it |
+| **Propose spec `status`** | Whether to set `"approved"` is the human's decision: only **propose** it (state that implementation appears to validate the spec) and leave `status` as it is. In `--ci` mode record the proposal as **pending** in the output; it is not an error |
 | **Update spec `impl-status`** | Before setting, verify against reality: read the relevant source under the feature's implementation path and run the test suite. Do not rely solely on `tasks.md`'s self-reported completion. Set to `"implemented"` only once this check confirms the spec's requirements are met (this is the safety net for cases where the `implement` skill's own update was skipped, e.g. work resumed from a different session) |
 
 ### 8. Verify the Integration Landed (Gate for Deletion)

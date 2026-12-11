@@ -25,7 +25,7 @@ $ARGUMENTS
 Specification review report: CONSTITUTION compliance, completeness, clarity/ambiguity findings, traceability results,
 fix proposal summary. Usage example: `${CLAUDE_PLUGIN_ROOT}/shared/examples/spec_reviewer_usage.md`.
 
-## Fresh Context (EGM)
+## Fresh Context
 
 Start in a fresh context and judge only from the input above, the files you read, and the preloaded skill. If a fresh
 context cannot be established (target missing, author rationale passed in as evidence, resumed on a previous run for

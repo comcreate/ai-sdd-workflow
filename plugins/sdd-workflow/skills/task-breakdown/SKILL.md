@@ -5,7 +5,7 @@ argument-hint: "<feature-name> <ticket-number> [--ci]"
 arguments: [feature-name, ticket-number]
 license: MIT
 user-invocable: true
-allowed-tools: Read, Glob, Grep, AskUserQuestion, Edit(.sdd/**)
+allowed-tools: Read, Glob, Grep, AskUserQuestion, Agent, Edit(.sdd/**)
 ---
 
 # Task Breakdown
@@ -18,9 +18,9 @@ independently testable small tasks.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Task Type Determination, § Role of Each Document and Abstraction Level, § Document Persistence Rules
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Task Type Determination, § Role of Each Document and Abstraction Level, § Document Persistence Rules
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Tasks Phase Positioning (Reference)
 
@@ -77,7 +77,7 @@ accepted**, and so is the bare positional form. A flag form does not consume the
 
 Generated task breakdown files must include YAML front matter at the top of the file.
 
-See `references/front_matter_task.md` for full schema definition, dependency direction rules, and validation checklist.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_task.md` for full schema definition, dependency direction rules, and validation checklist.
 
 ### Task-Specific Field Rules
 
@@ -209,8 +209,8 @@ If PRD/spec exists, verify the following for generated task list:
 
 | Check Item                                   | Verification Content                                                 |
 |:---------------------------------------------|:---------------------------------------------------------------------|
-| **Functional Requirement Coverage**          | Are PRD/spec functional requirements (FR-xxx) covered by tasks?      |
-| **Non-Functional Requirement Consideration** | Are non-functional requirements (NFR-xxx) included in testing tasks? |
+| **Functional Requirement Coverage**          | Are PRD/spec functional requirements (FR_xxx) covered by tasks?      |
+| **Non-Functional Requirement Consideration** | Are non-functional requirements (NFR_xxx) included in testing tasks? |
 | **API Implementation Coverage**              | Are all spec APIs included in core tasks?                            |
 
 ### Requirement Coverage Table Output
@@ -232,6 +232,36 @@ Add the following to task list end (if PRD/spec exists):
 2. **Requirement Coverage Verification**:
     - If PRD/spec exists: Verify all requirements are covered by tasks
     - Add coverage table to task list
+
+3. **Readiness Review** (see below): start `readiness-reviewer` on the saved tasks.md before reporting the result.
+
+## Readiness Review (before implementation)
+
+The checks above are made by the same conversation that wrote the task list, so they share its assumptions. Before the
+list is reported as ready, have it read by a reviewer that has none of them: the read-only `readiness-reviewer` agent,
+started as a **new subagent each time** (`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller
+Rules). It judges whether the implementer can start from tasks.md and the documents it references **without making a
+design decision**.
+
+1. **Start it** right after saving `${SDD_TASK_PATH}/{ticket-number}/tasks.md`. Pass **paths and options only**: the
+   tasks.md path, the design source path (the draft, or the v4.x persistent design doc that was used), and
+   `--lang <lang>` with the resolved `SDD_LANG` (the agent cannot read environment variables). Never pass your reasoning
+   about how the tasks were derived, a summary of this conversation, or what you think the findings will be. Never
+   resume an earlier run: a second review is a new run.
+2. **Report the result** (example: `examples/readiness_review_result.md`) together with the generated task list: the verdict ("can start without a design decision:
+   yes / no"), the findings by severity, and the coverage of the design. Do not soften or drop a finding.
+3. **Interactive mode**: show the findings and ask which fixes to adopt (`AskUserQuestion`). Apply only the adopted
+   fixes to tasks.md (`Edit`). A finding that needs a **design decision** (the design draft must change) is not fixed
+   here: tell the user it needs `/generate-spec` or a decision by the design's owner, and leave tasks.md as it is. After
+   fixes, offer a new review run.
+4. **`--ci` mode**: do not ask and apply no fix. List every proposal as "not applied (CI)" in the output. `--ci`
+   removes questions, not the review.
+5. **Stopping**: if a subagent cannot be started, do not review the task list inline and do not skip the review
+   silently. Report in the order of the Stop Report (`fresh_context_principle.md`): (1) the review was stopped, (2) why
+   (no way to start a subagent), (3) what the user must do (run `task-breakdown` again where subagents can be
+   started), (4) **no review was run and no findings were produced** (say this plainly: it must not read as "zero
+   findings"). In `--ci` mode end the run with an error. A tasks.md that was saved stays saved, but it is **not**
+   reported as reviewed.
 
 ## Serena MCP Integration (Optional)
 
@@ -276,6 +306,7 @@ The following verifications are automatically performed during generation:
 - [x] **Requirement Coverage Check**: Verify PRD/spec requirements are covered by tasks
 - [x] **Dependency Consistency Check**: Confirm no contradictions in inter-task dependencies
 - [x] **Completion Criteria Specificity Check**: Verify each task has clear completion criteria
+- [x] **Readiness Review**: A new-context `readiness-reviewer` confirms the implementer can start without a design decision (see above)
 
 
 ### Verification Commands

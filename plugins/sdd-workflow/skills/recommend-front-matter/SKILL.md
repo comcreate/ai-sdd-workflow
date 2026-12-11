@@ -20,14 +20,14 @@ Scans existing AI-SDD documents (PRD, spec, design, task, ADR) and recommends ad
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § File Naming Convention, § Document Dependencies, § Role of Each Document and Abstraction Level
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
-- `references/front_matter_prd.md` - PRD front matter schema
-- `references/front_matter_spec_design.md` - Spec/Design front matter schema
-- `references/front_matter_task.md` - Task front matter schema
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § File Naming Convention, § Document Dependencies, § Role of Each Document and Abstraction Level
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md` - PRD front matter schema
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_design.md` - Spec/Design front matter schema
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_task.md` - Task front matter schema
 - `references/front_matter_adr.md` - ADR (decision log) front matter schema
-- `references/front_matter_impl.md` - Implementation Log front matter schema
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_impl.md` - Implementation Log front matter schema
 
 ### Language Configuration
 
@@ -50,7 +50,7 @@ $ARGUMENTS
 
 - `/recommend-front-matter` — Generate recommendation report only
 - `/recommend-front-matter --apply` — Apply front matter after confirmation
-- `/recommend-front-matter --apply --ci` — Apply front matter without confirmation
+- `/recommend-front-matter --apply --ci` — CI only: apply front matter to the reported files without the skill's own question
 
 ## Processing Flow
 

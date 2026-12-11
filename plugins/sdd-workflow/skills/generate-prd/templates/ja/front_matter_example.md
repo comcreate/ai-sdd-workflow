@@ -1,6 +1,6 @@
 # PRD フロントマター例
 
-`references/front_matter_prd.md`（`shared/references/front_matter_prd.md`）のスキーマに従う:
+`${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md`のスキーマに従う:
 
 ```yaml
 ---

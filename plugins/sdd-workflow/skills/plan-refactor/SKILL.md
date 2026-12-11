@@ -33,9 +33,11 @@ scan cache under `${SDD_ROOT}/.cache/plan-refactor/`. They do not read credentia
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Task Type Determination, § Knowledge Asset Persistence Management, § Document Update Triggers
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Task Type Determination, § Knowledge Asset Persistence Management, § Document Update Triggers
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+
+**Read when drawing a diagram in the reverse spec:** `${CLAUDE_PLUGIN_ROOT}/skills/generate-spec/references/mermaid_class_sequence.md` - Mermaid class and sequence diagram syntax
 
 **PRD is read-only context**: Although `allowed-tools` grants `Edit(.sdd/**)`, this skill only writes to
 `${SDD_TASK_PATH}/{ticket-number}/design-draft.md` and — in Case B only — a reverse-engineered spec under
@@ -71,7 +73,7 @@ Full argument string: $ARGUMENTS
 | `context`           | No       | Refactoring goal or improvement intent (e.g., "無限スクロール化", "依存性注入導入")                                                                                                                    |
 | `--scope=<dir>`     | No       | Limit implementation file search scope (e.g., `src/`, `lib/`)                                                                                                                           |
 | `--ticket <number>` | No       | Ticket number (GitHub issue number, JIRA key, etc.) that locates the Design Doc draft `task/{ticket-number}/design-draft.md`. **Both `--ticket <number>` and `--ticket=<number>` are accepted.** Resolved interactively when omitted; required in `--ci` mode |
-| `--ci`              | No       | CI/non-interactive mode (auto-confirm, no user prompts)                                                                                                                                 |
+| `--ci`              | No       | CI/non-interactive mode (skips this skill's own questions; writes only the files listed under "PRD is read-only context")                                                                                                                                 |
 
 **Ticket argument forms**: write it with a space or an equals sign — `--ticket 123` and `--ticket=123` are
 equivalent; strip the `--ticket`/`--ticket=` prefix before using the value.
@@ -92,7 +94,7 @@ See `examples/cli_usage.md` for example invocations.
 When generating a reverse-engineered spec or a new design draft, include YAML front matter.
 When updating an existing design draft, preserve existing front matter and update relevant fields.
 
-See `references/front_matter_spec_design.md` for full schema definition, dependency direction rules, and validation checklist.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_design.md` for full schema definition, dependency direction rules, and validation checklist.
 
 ### Case B: Reverse-Engineered Spec Rules
 
@@ -422,7 +424,7 @@ Verify the refactoring plan includes all required sections:
 - [ ] Every Technical Debt Observation names a persistent destination (`adr/` entry at cleanup / tracker item /
       spec update proposal) — see "Technical Debt Observations — Where They Persist"
 - [ ] Case B only: every spec-bound item extracted in Step 3B.3 is present in the reverse-engineered spec
-      (Public API / Internal Interfaces / Data Model / Behavior and Data Flow / Architecture Pattern) — see
+      (Observed Behavior / Operations / Data Items / Behavior and Data Flow) — see
       "Reverse-Engineered Analysis — What Persists and What Does Not"
 
 If any required section is missing, add it before proceeding.
@@ -458,11 +460,11 @@ fixed:
 
 | Extracted item                                                                    | Persistent home                                                                                                                       |
 |:----------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------|
-| API design (public functions, classes, endpoints, signatures)                     | Spec § "Interface Specifications" → "Public API"                                                                                       |
-| Module boundaries other code depends on                                            | Spec § "Interface Specifications" → "Internal Interfaces" — the boundary and its contract, not the components behind it                |
-| Database schema, data structures                                                   | Spec § "Data Model"                                                                                                                    |
+| API design (public functions, classes, endpoints, signatures)                     | Spec § "Operations (Public Interface)" — name, input, output, errors; no signatures or types                                                                                       |
+| Module boundaries other code depends on                                            | Spec § "Operations (Public Interface)" — the boundary and its contract, not the components behind it                |
+| Database schema, data structures                                                   | Spec § "Data Items" — logical items only (name, meaning, required, constraints); the schema and types are discarded with the draft                                                                                                                    |
 | Data flow, **externally observable part only** (entry points, external calls and side effects, results returned) | Spec § "Behavior and Data Flow"                                                                        |
-| Architecture overview, **pattern name only** (e.g. layered, MVC, event-driven)      | Spec § "Implementation Notes" → "Architecture Pattern"                                                                                 |
+| Architecture overview, **pattern name only** (e.g. layered, MVC, event-driven)      | **None in the spec** — only a decision about the pattern persists, as an `adr/` entry at `/task-cleanup`                                                                                 |
 | Component structure (component inventory, per-component responsibilities and dependencies, directory layout) | **None — discarded with the draft, by design**                                                              |
 | Data flow between private components (internal call sequence)                       | **None — discarded with the draft, by design**                                                                                         |
 | Key algorithms, state management internals, error-handling patterns, current test coverage figures | **None — discarded with the draft, by design**                                                                        |

@@ -1,6 +1,6 @@
 # PRD Front Matter Example
 
-Follow `references/front_matter_prd.md` (`shared/references/front_matter_prd.md`) schema:
+Follow `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md` schema:
 
 ```yaml
 ---

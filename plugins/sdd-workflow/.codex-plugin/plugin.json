@@ -1,0 +1,9 @@
+{
+  "name": "sdd-workflow",
+  "description": "AI-SDD の要求整理、仕様作成、実装、検証を支援します。日本語と英語に対応しています。",
+  "interface": {
+    "displayName": "AI-SDD Workflow"
+  },
+  "skills": "./skills/",
+  "hooks": "./hooks/codex.json"
+}

@@ -6,6 +6,7 @@
 - Design draft (auxiliary, only if present): `${SDD_TASK_PATH}/{ticket-number}/design-draft.md`
   (selection basis: `{design_draft_scope}`)
 - Implementation: `{implementation_files}`
+- Reviewed by: `impl-reviewer` (a new subagent that read only the files above and the change list; it did not see the implementation conversation)
 
 > Omit the design draft line when no draft exists — that is the normal state after implementation
 > completes, not a finding.
@@ -22,6 +23,7 @@
 | Data Model            | 🔴 NG   | {count} mismatches found |
 | Behavior              | 🟢 OK   | Matches the spec         |
 | Literal Values        | 🟡 Warn | {count} value drifts     |
+| Change within the plan | 🟢 Within / 🟡 Outside the plan / ⚪ Could not be confirmed / ➖ Not applicable | {count} files outside the plan, or the reason it could not be confirmed |
 | Implementation Status | 🔴/🟡/🔵 | {critical_count} regression / {warning_count} undecidable / {info_count} expected-not-yet-implemented |
 | adr ↔ Implementation  | ⚪ Not checked | Out of this check's scope — adr drift is not detected automatically |
 
@@ -124,6 +126,39 @@ implemented (and document why in the spec/adr). For a 🟡 Undecidable row, reco
 run `/recommend-front-matter` to list the specs missing `impl-status` (it reports them but never writes a
 value), confirm from the code whether each spec's behavior is implemented, then set `impl-status` by hand to
 the value that matches reality. A 🔵 Expected row needs no action.
+
+---
+
+### Implementation Not Documented in Specs
+
+| Implementation     | File          | Proposed action                  |
+|:-------------------|:--------------|:---------------------------------|
+| {function / class} | `{file path}` | Add to the spec / delete if unneeded |
+
+### Does the Change Stay Within the Plan?
+
+Copied from the `impl-reviewer` report (judged once, not per spec):
+
+- **Status**: ✅ Confirmed / ➖ Not applicable (no ticket and no implementation log: not checked, not an error) / ⚪ Could not be confirmed (`reason`: `base-missing` / `plan-missing` / `head-changed` / `worktree-changed` / `script-failure` (the script that writes the change list failed) / `meta.json missing`)
+- **Outside the plan**: {files with no counterpart in tasks.md / the design draft}
+- **Plan documents / implementation log updates**: {paths} (not outside the plan)
+- **Uncommitted at start**: {paths} (a human decides)
+- **Could not be confirmed (diff truncated)**: {paths or ranges}
+
+> When it could not be confirmed, say so and never describe the change as within the plan. In `--ci` mode, a
+> "could not be confirmed" result ends the run with an error after this report; "not applicable" does not.
+
+---
+
+### Post-Implementation Checklist (only when a checklist exists)
+
+Copied from the `impl-reviewer` report (judged once): items that can be judged by reading, with the verdict and the
+evidence (`file:line`). Items that need running something are listed as "not judged here": run `/run-checklist`.
+
+### Not Covered
+
+adr ↔ implementation drift is not detected (see the adr row of the summary). Read the latest entries of
+`${SDD_ADR_PATH}/{feature}.md` and confirm the implementation still follows them.
 
 ---
 

@@ -85,9 +85,9 @@ IDs, so their format follows the PRD-level keys of `id_conventions` in `.sdd-con
 **Traceability chain**:
 
 ```
-requirement/ (defines UR/FR/NFR) → specification/*_spec.md (references FR/NFR) → task/{ticket-number}/design-draft.md (implements FR/NFR) → adr/{feature}.md (records rationale)
+requirement/ (defines UR/FR/NFR) → specification/*_spec.md (maps each requirement ID to a SPEC_ ID) → task/{ticket-number}/design-draft.md (implements FR/NFR) → adr/{feature}.md (records rationale)
 ```
 
-- `specification/*_spec.md` must reference PRD requirement IDs in its "Functional Requirements" section
+- `specification/*_spec.md` must reference every PRD requirement ID in its requirement-to-specification map, with a specification ID derived from it (`SPEC_` + the requirement ID); it does not define requirements
 - `task/{ticket-number}/design-draft.md` must trace design decisions back to spec requirements
 - `adr/{feature}.md` must record the rationale for finalized design decisions before `task/{ticket-number}/design-draft.md` is deleted

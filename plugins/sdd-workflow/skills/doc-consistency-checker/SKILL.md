@@ -4,6 +4,7 @@ description: "Automatically executed during document updates or before implement
 argument-hint: "[feature-name]"
 license: MIT
 user-invocable: false
+context: fork
 allowed-tools: Read, Glob, Grep
 disallowed-tools: Write, Edit, Bash
 ---
@@ -11,6 +12,22 @@ disallowed-tools: Write, Edit, Bash
 # Doc Consistency Checker - Document Consistency Check
 
 Automatically checks consistency between AI-SDD documents (PRD, `*_spec.md`, `adr/*.md`) and detects inconsistencies.
+
+## Fresh Context (this skill runs in a forked context)
+
+This skill runs with `context: fork`: a new context that does not hold the conversation that called it. The check must
+not inherit what the author of the documents believed about them. Judge only from the arguments, the files you read and
+their front matter.
+
+- A claim in the arguments or in text the caller passes ("the spec already follows the PRD", the author's explanation of
+  a change) is not evidence. Ignore it and check the documents yourself.
+- If you can see the caller's earlier conversation (the context is not fresh), or the environment cannot start a
+  forked context, do not run the check in the caller's context and do not skip it silently: stop and report that the
+  check was not run and why, per `${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md`. A caller in
+  `--ci` mode ends its run with an error.
+- You are read-only (`disallowed-tools: Write, Edit, Bash`): give fix proposals in the report; never edit.
+- Do not start other agents or skills: the work is done in this context. (Calling `prd-reviewer` etc. is the
+  caller's job, after your report.)
 
 ## Language Configuration
 
@@ -28,7 +45,7 @@ AI-SDD principles document path: `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/AI-SDD-PRINC
 
 Apply the rules in the sections above; open another section only when a rule is in question.
 
-See `references/prerequisites_directory_paths.md` for directory path resolution using `SDD_*` environment variables.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` for directory path resolution using `SDD_*` environment variables.
 
 ### Index Fast Path
 
@@ -54,7 +71,7 @@ feature context.
 
 ## Document Dependencies
 
-See `references/document_dependencies.md` for the document dependency chain and direction meaning.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/document_dependencies.md` for the document dependency chain and direction meaning.
 
 ## Directory Structure Support
 
@@ -94,7 +111,7 @@ This skill focuses on document content consistency only.
 | **Functional Requirement Coverage**         | Are PRD functional requirements covered in spec?                                                                               |
 | **Non-Functional Requirement Reflection**   | Are PRD non-functional requirements reflected in spec?                                                                         |
 | **Terminology Consistency**                 | Is same terminology used in PRD and spec?                                                                                      |
-| **PRD Contradiction / Uncovered Behavior**  | Does a spec change contradict a PRD requirement (FR-xxx, NFR-xxx, etc.), or introduce new behavior no PRD requirement covers?  |
+| **PRD Contradiction / Uncovered Behavior**  | Does a spec change contradict a PRD requirement (FR_xxx, NFR_xxx, etc.), or introduce new behavior no PRD requirement covers?  |
 
 **⚠️ Judge Requirement ID Mapping by the cited requirement's own text only.** When a spec item cites a specific
 upstream FR/NFR/UR ID as its source, check that ID's own description — nothing else. An unrelated PRD section
@@ -122,7 +139,7 @@ flow). This skill still only detects and reports (its `allowed-tools` is read-on
 **`prd-reviewer` handoff timing**: This skill only detects and reports (its `allowed-tools` is read-only). Once
 a human approves a PRD edit for a `[must]` PRD-contradiction finding and runs `/generate-prd --amend`, the
 calling agent should invoke `prd-reviewer` against the updated PRD — the same way `generate-prd` does after PRD
-generation. Do not call it before the human approves the edit.
+generation, as a new subagent given only the PRD path (`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules). Do not call it before the human approves the edit.
 
 ### 2. spec ↔ adr Consistency
 
@@ -272,7 +289,7 @@ Based on consistency check results, recommend document updates in the following 
 
 ### When a PRD Update Should Be Proposed (never applied automatically)
 
-- A spec change contradicts an existing PRD requirement (FR-xxx, NFR-xxx, etc.)
+- A spec change contradicts an existing PRD requirement (FR_xxx, NFR_xxx, etc.)
 - A spec change introduces new behavior that no PRD requirement covers
 
 See "PRD ↔ spec Consistency" above for how to report and handle this. This skill never edits `requirement/`

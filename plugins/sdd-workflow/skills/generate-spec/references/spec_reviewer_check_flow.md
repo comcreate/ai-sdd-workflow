@@ -1,5 +1,8 @@
 # Spec-Reviewer Check Flow
 
+Each reviewer call starts a new subagent and receives only the file paths (`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules). In `--ci`
+mode, steps 3 and 4 report fix proposals as "not applied (CI)" instead of applying them.
+
 ```
 1. Call spec-reviewer agent
    |

@@ -76,6 +76,11 @@ present, one of none/drafted/approved/proven, absent means none (warning); `laws
 (warning); `laws` form is a list of `${SDD_ROOT}`-relative directory paths such as `laws/auth/user-login` (warning);
 a `depends-on` value containing `/` or `.bend` is a laws pointer in the wrong field (error — laws are downstream).
 
+**`impl-status` reality (Spec and Design)**: this review does not read code, so it cannot confirm that `impl-status`
+matches the implementation. Whenever `impl-status` is `in-progress` or `implemented`, report one info row naming the
+document and its `impl-status` value: "accuracy not verified; confirm with `/check-spec`". Report it even when every
+other check passes, and do not ask the user instead.
+
 **Design** (`task/{ticket}/design-draft.md` or v4.x `specification/*_design.md`): `sdd-phase` must be `"plan"`
 (warning); `impl-status` one of not-implemented/in-progress/implemented (warning).
 
@@ -99,7 +104,7 @@ heading or anchor is an **error**; recommend moving it into the new entry's body
 | `depends-on` integrity | error | Every referenced id exists |
 | ADR supersede integrity | error | Each `adr-*` id resolves to an existing log file that carries the reverse pointer |
 | Status consistency | warning | Downstream not `approved` while upstream is `draft`; ADR files exempt (always `approved`) |
-| Status propagation | info | Upstream status change may require downstream review |
+| Status propagation | info | For every `depends-on` pair where the downstream is `approved` and the upstream's `updated` is later than the downstream's `updated`, report one info row naming both ids: the upstream changed after the downstream was approved, so the downstream may need review. Report it even when every other check passes |
 | `laws:` directory exists | error | `${SDD_ROOT}/{element}` is an existing directory |
 | `# spec:` matches | error | Leading lines of that directory's `LAWS.bend` carry `# spec: {this spec's id}` |
 | `laws-status` matches files | warning | `approved`/`proven` without a well-formed `# approved:` line (`YYYY-MM-DD <approver> sha256:<12 hex>`), or `proven` without `PROOF.bend` |
@@ -127,5 +132,5 @@ the report. Include the severity definitions from
 ## Notes
 
 - Report issues constructively with clear recommendations.
-- If `impl-status` accuracy cannot be determined without code analysis, report info, not error.
-- Confirm with the user (AskUserQuestion) when judgment is required, for example an ambiguous `impl-status`.
+- `impl-status` accuracy is always reported as info (see "`impl-status` reality" above), never as error.
+- Confirm with the user (AskUserQuestion) when judgment is required.

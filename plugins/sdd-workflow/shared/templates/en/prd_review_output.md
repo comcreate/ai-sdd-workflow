@@ -43,6 +43,8 @@
 | Clarity                  | Good / Needs Improvement / Needs Fix        | {Comment} |
 | SysML Compliance         | Good / Needs Improvement / Needs Fix        | {Comment} |
 | Traceability             | Good / Needs Improvement / Needs Fix        | {Comment} |
+| Sentence Boundary        | Good / Needs Improvement / Needs Fix        | {Comment} |
+| Requirement Classification | Good / Needs Improvement / Needs Fix      | {Comment} |
 
 ### Needs Fix (Critical)
 
@@ -69,6 +71,33 @@
 **Issue**: {Problem description}
 
 **Improvement Suggestion**: {Direction for improvement}
+
+---
+
+### Wording Findings and Judgment Findings
+
+List wording findings (the decision exists; only the text changes) first, then judgment findings (the user must
+decide, e.g. product premise or implementation choice, FR or NFR). Do not mix them. This table classifies the
+findings above by title; do not repeat their content.
+
+| Kind | Location | Finding |
+|:-----|:---------|:--------|
+| Wording | {Section} | {Finding} |
+| Judgment | {Section} | {Finding and the options to choose from} |
+
+### Content to Carry into the Spec or Design
+
+Content moved out of the PRD whose destination does not exist yet. Omit when empty.
+
+| Content | Destination | Source location |
+|:--------|:------------|:----------------|
+| {Content} | spec / design draft / CONSTITUTION.md | {Section} |
+
+### Previous Findings (only when a previous report was given)
+
+| Previous finding | Status |
+|:-----------------|:-------|
+| {Finding} | Resolved / Still open / Changed |
 
 ---
 

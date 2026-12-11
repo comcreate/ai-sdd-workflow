@@ -1,6 +1,6 @@
 ---
 name: sdd-init
-description: "Initialize AI-SDD workflow in the current project. Sets up CLAUDE.md and generates document templates."
+description: "Initialize AI-SDD in the current project. Generate document templates and set up CLAUDE.md or AGENTS.md for the active client."
 argument-hint: "[--ci]"
 license: MIT
 user-invocable: true
@@ -12,6 +12,22 @@ allowed-tools: Read, Glob, Grep, Edit(.sdd/**), Edit(.sdd-config.json), Edit(CLA
 # SDD Init - AI-SDD Workflow Initializer
 
 Initialize AI-SDD (AI-driven Specification-Driven Development) workflow in the current project.
+
+## Codex での初期化
+
+Codex では [実行ガイド](../../shared/references/codex_runtime.md) を読み、以下の手順を使ってください。
+
+1. プロジェクトルートで `python3 "<プラグインルート>/skills/sdd-init/scripts/init-structure.py" --codex` を実行します。新規設定を日本語にする場合は `--default-lang ja` を追加します。既存の `.sdd-config.json` がある場合はその設定が優先されます。
+2. 初期化に成功したら、同じディレクトリで `python3 "<プラグインルート>/skills/sdd-init/scripts/update-claude-md.py" --codex` を実行します。このコマンドは `AGENTS.md` の AI-SDD セクションを更新します。
+3. `AGENTS.md` と設定先のディレクトリを確認して結果を報告します。`CONSTITUTION.md` がなければ `constitution` スキルの初期化を案内してください。
+
+## Claude Code での初期化
+
+**Environment access (declared)**: `scripts/init-structure.py` and `scripts/update-claude-md.py` read only
+`SDD_LANG` / `SDD_ROOT` (as fallback to `.sdd-config.json`), `CLAUDE_PROJECT_DIR` / `CLAUDE_PLUGIN_ROOT` to resolve
+paths and templates, and `CLAUDE_ENV_FILE` to append the `SDD_*` exports. They write only the `.sdd/` structure,
+`.sdd-config.json`, `CLAUDE.md`, `.claude/rules/ai-sdd-instructions.md` and `$CLAUDE_ENV_FILE`. They do not read
+credentials or any other environment variable.
 
 ## What This Command Does
 
@@ -27,7 +43,7 @@ $ARGUMENTS
 
 | Argument | Required | Description                                                                 |
 |:---------|:---------|:----------------------------------------------------------------------------|
-| `--ci`   | -        | CI/non-interactive mode. Auto-approves overwrites, skips user confirmations |
+| `--ci`   | -        | CI/non-interactive mode. Skips this skill's own questions; writes only the files listed under Execution Flow |
 
 ## Prerequisites
 

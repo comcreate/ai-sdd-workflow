@@ -25,6 +25,7 @@ Re-read from disk after appending — deletion proceeds only when every row is `
 
 - Front matter fields on disk: {Verified / missing: {field}}
 - Other documents edited in step 7: {Verified / missing: {file}: {field}}
+- Spec `status` proposal (propose only; the human decides): {Proposed: `{spec}` → `approved` / Pending (`--ci`) / Not applicable}
 - **Deletion decision**: {Proceed / **Blocked** — task/ kept, missing content reported above}
 
 #### Files to Delete

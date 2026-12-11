@@ -10,7 +10,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def read_stdin_json() -> Dict[str, Any]:
@@ -21,27 +21,54 @@ def read_stdin_json() -> Dict[str, Any]:
         return {}
 
 
-def resolve_project_root(preferred: str = "") -> str:
-    """Resolve the project root: preferred value, else CLAUDE_PROJECT_DIR,
-    else the git top-level, else the current working directory.
+def resolve_project_root(preferred: str = "", *, cwd: Optional[str] = None) -> str:
+    """明示されたルート、または作業ディレクトリを基点にプロジェクトルートを解決する。
 
-    Shared by CLI-style scripts (sdd_index, session-start, skill helpers) that
-    need a git fallback. The hook path uses get_project_root() instead, which
-    prefers the payload cwd.
+    cwd が未指定の場合は、従来どおり CLAUDE_PROJECT_DIR を優先する。
     """
     if preferred:
         return preferred
     project_dir = os.environ.get("CLAUDE_PROJECT_DIR", "")
-    if project_dir:
+    if project_dir and cwd is None:
         return project_dir
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
+            cwd=cwd, capture_output=True, text=True, check=True,
         )
         return result.stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
-        return os.getcwd()
+        return cwd or os.getcwd()
+
+
+def load_or_create_config(config_path: str, default_lang: str) -> Dict[str, Any]:
+    path = Path(config_path)
+    if not path.is_file():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        default_config = {
+            "root": ".sdd",
+            "lang": default_lang,
+            "directories": {
+                "requirement": "requirement",
+                "specification": "specification",
+                "adr": "adr",
+                "task": "task",
+            },
+            "index": True,
+        }
+        try:
+            with path.open("x", encoding="utf-8") as config_file:
+                config_file.write(json.dumps(default_config, indent=2, ensure_ascii=False) + "\n")
+            print("[AI-SDD] .sdd-config.json auto-generated.")
+            return default_config
+        except FileExistsError:
+            pass
+
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        print(f"[AI-SDD] Warning: .sdd-config.json is invalid JSON ({e}). Using default values.", file=sys.stderr)
+        return {}
 
 
 def get_project_root(payload: Dict[str, Any]) -> str:
@@ -52,6 +79,33 @@ def get_project_root(payload: Dict[str, Any]) -> str:
     if project_dir:
         return project_dir
     return os.getcwd()
+
+
+def codex_patch_paths(payload: Dict[str, Any], *, include_removed: bool) -> List[str]:
+    """Codex のパッチに含まれるファイルを、変更の種別に応じて取得する。"""
+    patch = payload.get("tool_input", {}).get("command", "")
+    if not isinstance(patch, str):
+        return []
+    # Codex のローカル編集では、フック入力の cwd はツールの実行ディレクトリになる。
+    # https://github.com/openai/codex/blob/main/codex-rs/hooks/src/events/pre_tool_use.rs
+    # https://github.com/openai/codex/blob/main/codex-rs/hooks/src/events/post_tool_use.rs
+    cwd = Path(get_project_root(payload))
+    paths = []
+    pending_update = None
+    for line in patch.split("\n"):
+        header, _, path = line.partition(": ")
+        if header == "*** Update File" and path:
+            pending_update = len(paths)
+            paths.append(str(cwd / path))
+            continue
+        if header == "*** Move to" and path and pending_update is not None:
+            if not include_removed:
+                paths.pop(pending_update)
+            paths.append(str(cwd / path))
+        elif path and (header == "*** Add File" or (header == "*** Delete File" and include_removed)):
+            paths.append(str(cwd / path))
+        pending_update = None
+    return list(dict.fromkeys(paths))
 
 
 @dataclass(frozen=True)

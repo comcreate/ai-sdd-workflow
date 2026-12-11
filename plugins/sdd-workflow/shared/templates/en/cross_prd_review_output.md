@@ -16,6 +16,9 @@
 | Structure & Notation Uniformity   | Good / Needs Improvement / Needs Fix | {Comment} |
 | Principle Reference Coverage      | Good / Needs Improvement / Skipped   | {Comment} |
 | Front Matter Labeling Consistency | Good / Needs Improvement / Needs Fix | {Comment} |
+| Granularity                       | Good / Needs Improvement / Needs Fix | {Comment} |
+| Coupling                          | Good / Needs Improvement / Needs Fix | {Comment} |
+| Project-Specific Document Rules   | Good / Needs Improvement / Not Adopted | {Comment} |
 
 ### Findings
 

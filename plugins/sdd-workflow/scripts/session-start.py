@@ -14,10 +14,10 @@ It also maintains two independent notice files under the configured SDD root:
 """
 
 import argparse
-import json
 import os
 import re
 import sys
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict
@@ -27,7 +27,11 @@ from doc_walker import iter_legacy_design_docs  # noqa: E402
 from env_export import rewrite_exports  # noqa: E402
 from hook_common import (  # noqa: E402
     EXTERNAL_ROOT_WARNING,
+    emit_additional_context,
+    get_project_root as get_hook_project_root,
     is_external_sdd_root,
+    load_or_create_config,
+    read_stdin_json,
     resolve_project_root,
 )
 # Re-exported so this module keeps exposing the sync API it used to own.
@@ -63,35 +67,6 @@ def get_project_root() -> str:
     return resolve_project_root()
 
 
-def load_or_create_config(config_path: str, default_lang: str) -> Dict[str, Any]:
-    path = Path(config_path)
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        default_config = {
-            "root": ".sdd",
-            "lang": default_lang,
-            "directories": {
-                "requirement": "requirement",
-                "specification": "specification",
-                "adr": "adr",
-                "task": "task",
-            },
-            "index": True,
-        }
-        path.write_text(
-            json.dumps(default_config, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
-        print("[AI-SDD] .sdd-config.json auto-generated.")
-        return default_config
-
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        print(f"[AI-SDD] Warning: .sdd-config.json is invalid JSON ({e}). Using default values.", file=sys.stderr)
-        return {}
-
-
 def parse_index_flag(value: Any, default: bool = True) -> bool:
     """Normalize the .sdd-config.json "index" value to a boolean.
 
@@ -117,7 +92,7 @@ def build_sdd_config(raw: Dict[str, Any], default_lang: str) -> SddConfig:
         cfg.root = raw["root"]
     if raw.get("lang"):
         cfg.lang = raw["lang"]
-    dirs = raw.get("directories", {})
+    dirs = raw.get("directories") or {}
     if dirs.get("requirement"):
         cfg.requirement_dir = dirs["requirement"]
     if dirs.get("specification"):
@@ -392,7 +367,12 @@ def rebuild_index(project_root: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="AI-SDD session start script")
     parser.add_argument("--default-lang", default="en", help="Default language (en/ja)")
+    parser.add_argument("--codex", action="store_true")
     args = parser.parse_args()
+
+    if args.codex:
+        codex_session_start(args.default_lang)
+        return
 
     plugin_root = get_plugin_root()
     project_root = get_project_root()
@@ -418,6 +398,29 @@ def main() -> None:
 
     check_claude_md(project_root, sdd_dir, plugin_version)
     check_migration_pending(project_root, sdd_dir, cfg, plugin_root)
+
+
+def codex_session_start(default_lang: str) -> None:
+    payload = read_stdin_json()
+    project_root = resolve_project_root(cwd=get_hook_project_root(payload))
+    plugin_root = Path(__file__).resolve().parents[1]
+    config_path = Path(project_root) / ".sdd-config.json"
+    if config_path.is_file():
+        cfg = build_sdd_config(load_or_create_config(str(config_path), default_lang), default_lang)
+        if not warn_if_external_root(cfg.root, project_root):
+            sdd_dir = str(Path(project_root) / cfg.root)
+            with redirect_stdout(sys.stderr):
+                ensure_sdd_directory(sdd_dir, cfg.root)
+                sync_principles_file(str(plugin_root), sdd_dir, get_plugin_version(str(plugin_root)))
+                if cfg.index:
+                    rebuild_index(project_root)
+                check_migration_pending(project_root, sdd_dir, cfg, str(plugin_root))
+
+    emit_additional_context(
+        "SessionStart",
+        f"AI-SDD スキル使用時は `{plugin_root / 'shared/references/codex_runtime.md'}` を参照してください。"
+        f"プロジェクトルートは `{project_root}` です。",
+    )
 
 
 if __name__ == "__main__":

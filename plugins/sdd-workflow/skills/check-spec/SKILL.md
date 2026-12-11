@@ -5,7 +5,7 @@ argument-hint: "[feature-name] [--ticket <number>] [--full] [--ci]"
 arguments: [feature-name]
 license: MIT
 user-invocable: true
-allowed-tools: Read, Glob, Grep, AskUserQuestion, Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/check-spec/scripts/find-spec-docs.py" *)
+allowed-tools: Read, Glob, Grep, AskUserQuestion, Agent, Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/check-spec/scripts/find-spec-docs.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/check-spec/scripts/collect-changes.py" *)
 disallowed-tools: Write, Edit
 ---
 
@@ -14,10 +14,14 @@ disallowed-tools: Write, Edit
 Verifies consistency between implementation code and the abstract specifications under
 `${SDD_SPECIFICATION_PATH}/`, detecting discrepancies.
 
-**Role**: This command specializes in **spec <-> implementation consistency checking**.
-The spec is the persistent source of truth, so it is the **first-class comparison baseline**.
-**Document-level consistency** (PRD <-> spec, spec <-> adr) is handled by the `spec-reviewer`
-agent when called with the `--full` option.
+**Role**: This command specializes in **spec <-> implementation consistency checking** and in confirming that a
+change stays within its approved plan. The spec is the persistent source of truth, so it is the **first-class
+comparison baseline**. This skill is the **caller**: it confirms the scope (asking the user when needed), collects the
+inputs, starts the read-only `impl-reviewer` agent in a **fresh context** (it never sees the implementation
+conversation) and assembles its report. The judgments themselves (discrepancies, `impl-status` classification, literal
+value drift, whether the change stays within the plan) are made by `impl-reviewer` with the preloaded `impl-review`
+skill. **Document-level consistency** (PRD <-> spec, spec <-> adr) is handled by the `spec-reviewer` agent when called
+with the `--full` option.
 
 **Design drafts are optional**: the technical design document lives at
 `${SDD_TASK_PATH}/{ticket-number}/design-draft.md` and is deleted once implementation completes.
@@ -35,13 +39,13 @@ have been migrated to `adr/{feature}.md`.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Document Dependencies, § Consistency Checking, § Document Update Triggers, § Role of Each Document and Abstraction Level
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Document Dependencies, § Consistency Checking, § Document Update Triggers, § Role of Each Document and Abstraction Level
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Document Dependencies
 
-See `references/document_dependencies.md` for the document dependency chain and direction meaning.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/document_dependencies.md` for the document dependency chain and direction meaning.
 
 ### Language Configuration
 
@@ -72,8 +76,11 @@ Full argument string: $ARGUMENTS
     - Completeness, clarity, and SysML compliance check
     - Vague description detection
 - `--ci`: CI/non-interactive mode. Skips the scope confirmation below and checks every spec when
-  `feature-name` is omitted. This skill is read-only (`disallowed-tools: Write, Edit`), so there is nothing
-  else to confirm; the report is the same as in interactive mode
+  `feature-name` is omitted. This skill changes neither the implementation nor the documents (`disallowed-tools:
+  Write, Edit`; only the scripts write the cache), so there is nothing else to confirm; the report is the same as in
+  interactive mode. `--ci` never skips the review: when the review cannot run or could not be confirmed, the run ends
+  with an error (see "Stopping"). With no ticket and no implementation log (nothing is under way, e.g. after
+  `/task-cleanup`) the plan check is "not applicable", which is not an error
 
 ### Input Examples
 
@@ -127,13 +134,15 @@ This script:
      features' decisions are not recorded yet). Input for the `--full` spec ↔ adr review
    - `CHECK_SPEC_MAPPING` - JSON mapping file
 
-**File writes (declared scope)**: the script is the only writer in this skill (Claude itself has no `Write` /
-`Edit`). It writes just the regenerable scan cache under `${SDD_ROOT}/.cache/check-spec/` (`spec_files.txt`,
-`design_draft_files.txt`, `adr_files.txt`, `file_mapping.json`) and appends the `CHECK_SPEC_*` exports to
-`$CLAUDE_ENV_FILE`. It reads only the `SDD_*` configuration (`.sdd-config.json` and the environment) to resolve
-paths, and never modifies specs, design drafts or adr documents.
+**File writes (declared scope)**: the two scripts are the only writers in this skill (Claude itself has no `Write` /
+`Edit`). `find-spec-docs.py` writes just the regenerable scan cache under `${SDD_ROOT}/.cache/check-spec/`
+(`spec_files.txt`, `design_draft_files.txt`, `adr_files.txt`, `file_mapping.json`) and appends the `CHECK_SPEC_*`
+exports to `$CLAUDE_ENV_FILE`. `collect-changes.py` writes the change list and diff for the reviewer into the same
+directory (`changed-files.txt`, `changes.diff`, `started-dirty.txt`, `started-dirty.diff`, `meta.json`). Both read only
+the `SDD_*` configuration (`.sdd-config.json` and the environment) and git state to resolve paths and changes, and
+never modify specs, design drafts, adr documents, the implementation or the git index. The cache is not committed.
 
-**Phase 2: Claude** - Read specs from pre-scanned lists and perform consistency check
+**Phase 2: Claude (caller)** - Identify the targets, collect the inputs, start `impl-reviewer`, assemble the report
 
 ### 1. Identify Target Documents
 
@@ -198,203 +207,82 @@ design ↔ implementation checks were skipped; recommend re-running with `--tick
 - `/check-spec auth/user-login` — Check user-login feature under auth domain
 - `/check-spec auth` — Check entire auth domain
 
-### 2. Load Specifications
+### 2. Validate Front Matter
 
-The spec is an **abstract specification**: it states "what to build", not the technical detail of
-"how". Only extract what the spec can actually express, and do not expect design-level detail
-from it.
-
-**Extract the following information from the spec**:
-
-| Item                        | Typical spec section          | Description                                                                    |
-|:----------------------------|:------------------------------|:-------------------------------------------------------------------------------|
-| **Public API**              | Provided components, I/O definitions | Public interface names, arguments, return values, CLI arguments/options, environment variables |
-| **Data Model**              | I/O definitions, glossary      | Entities, fields and their types, output file/JSON structures                  |
-| **Behavior**                | Functional requirements, behavior diagrams | Observable behavior per requirement ID (FR-xxx / NFR-xxx), branch conditions   |
-| **Functional Requirements** | Functional requirements table  | List of features to implement, with requirement IDs                            |
-| **Constraints**             | Constraints                    | Explicitly excluded behavior, prerequisites                                    |
-| **Literal Values**          | Schema Registry, body text     | Thresholds, enum values, CHECK constraint values, durations, and other constants |
-
-**Additional items — only when a design draft (or a v4.x persisted design doc) exists**:
-
-| Item                        | Description                                                        |
-|:----------------------------|:-------------------------------------------------------------------|
-| **Module Structure**        | Directory structure, file organization                             |
-| **Technology Stack**        | Libraries, frameworks used                                         |
-| **Implementation Approach** | Architecture patterns, design decisions                            |
-
-If no draft exists, **omit these items from the comparison entirely** — do not report them as
-missing or as a discrepancy.
-
-**Literal value extraction sources** (in priority order):
-
-1. **Schema Registry section** in the spec (a "Value Range / Threshold Registry" table), if present.
-   Parse each entry as `{value-id, value, unit, source-requirement-id, section}`.
-2. If no registry section exists, extract literal values mentioned in the body text of the spec
-   (e.g., "confidence threshold 70%", `default 0.7`, `CHECK (risk_level IN ('low', 'high'))`, "p95 <= 15s").
-3. A design draft, when present, may refine a value; the spec still holds the authoritative value.
-
-### 3. Verify Implementation Code
-
-Search for code corresponding to specification contents:
-
-- Search APIs/functions (using methods appropriate for project language)
-- Search type definitions/data models
-- Verify module/file existence
-- Extract literal values from implementation:
-    - Configuration files (`config.py`, `settings.py`, `*.toml`, `*.yaml`, `*.json`, `.env.example`)
-    - ORM CHECK constraints and DB migration files (e.g., `CheckConstraint`, `CHECK (... IN (...))`)
-    - Validation constraints (e.g., Pydantic `Field(ge=..., le=...)`, zod, Bean Validation)
-    - Language-specific enums and constants (`Enum`, `const`, `Literal[...]`, union types)
-
-### 4. Consistency Check Items
-
-**Note**: This command specializes in **spec <-> implementation consistency checking**. **Document-level consistency**
-(PRD <-> spec, spec <-> adr) and **quality review** (CONSTITUTION.md compliance, completeness, clarity) are handled by
-the `spec-reviewer` agent when using the `--full` option.
-
-#### Front Matter Consistency
-
-If documents contain YAML front matter, call the `front-matter-reviewer` agent to validate.
+If documents contain YAML front matter, call the `front-matter-reviewer` agent to validate
+(a new subagent, paths only — `${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules).
 Pass all target document paths (the specs, plus any auxiliary design doc).
 
 **If agent delegation is unavailable in the current execution environment**, do not silently skip this
 check or report it as completed. State explicitly in the output that front matter validation was not
-performed and why, and list it as a manual review item for a human to run separately.
+performed and why, and list it as a manual review item for a human to run separately. In `--ci` mode, end the run
+with an error after the report.
 
-After results are returned, integrate `impl-status` findings into the spec ↔ implementation consistency results.
-Record the spec's `impl-status` value (or its absence) for use in the branching below.
+Put the front matter findings (including the `impl-status` finding) in the report. `impl-reviewer` reads each spec's
+`impl-status` itself to classify unimplemented functions; if its classification and the front matter finding disagree,
+print both and do not pick one.
 
-#### Unimplemented-Function Classification by `impl-status`
+### 3. Collect the Change List and Diff
 
-A spec-documented function with no corresponding implementation is not automatically a defect: whether it is
-expected or a regression depends on the spec's `impl-status` front matter field.
+The change list and the diff are what `impl-reviewer` (read-only: Read, Glob, Grep and, when configured, Serena's read-only lookups) reads to confirm that the change
+stays within the approved plan. Only `collect-changes.py` can write them (this skill has no `Write` / `Edit`, and the
+reviewer has no Bash).
 
-| Spec `impl-status`                | Meaning                                     | Classification |
-|:------------------------------------|:----------------------------------------------|:-----------------|
-| `implemented`                      | Spec declares the implementation is done      | **Critical** — regression: the implementation was removed, or never matched the declared status |
-| `not-implemented` / `in-progress`  | Spec intentionally precedes the implementation | **Info** — expected: implementation has not caught up with the spec yet |
-| Missing / absent                   | No implementation-state signal available       | **Warning** — undecidable; downgraded from Critical, so it must be counted in the downgrade summary below |
+1. **Resolve the ticket**: `--ticket <number>` when given; otherwise the ticket directory of the single design draft
+   selected in step 1 (scope `ticket` / `depends-on` / `sole-draft`); otherwise none.
+2. **Find the checklist**: when a ticket is known and `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket-number}/checklist.md`
+   exists, remember its path. Look only at that one path; never glob `${SDD_TASK_PATH}/`.
+3. **Write**: run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/check-spec/scripts/collect-changes.py" [--ticket <number>]
+   [--checklist <path>]`. It reads the start commit recorded in the implementation log
+   (`${SDD_TASK_PATH}/{ticket-number}/implementation_progress.md`) and writes `changed-files.txt`, `changes.diff`,
+   `started-dirty.txt`, `started-dirty.diff` and `meta.json` under `${SDD_ROOT}/.cache/check-spec/`.
+4. **Verify right before starting the reviewer**: run the same script with `--verify`. It re-reads the current commit and
+   the work tree and records `verified` in `meta.json`. If `verified` is false:
+    - `reason` is `head-changed` or `worktree-changed`: **write once more** (step 3), then `--verify` again. Never
+      repeat this more than once.
+    - `reason` is `base-missing`, `plan-missing` or `not-applicable`: do not rewrite; what is missing does not appear by
+      rewriting. `not-applicable` means no ticket and no implementation log exist, so no implementation is under way
+      (the normal state after `/task-cleanup`): start the reviewer as usual; the plan check is reported as not applicable.
+    - Still false after the one rewrite: do not rewrite again. Start the reviewer anyway; it reports "could not be
+      confirmed" with the `reason` and never treats the change as within the plan.
+5. **Script failure** (non-zero exit or output that is not JSON, in the write or in the `--verify` step): the cache may
+   still hold a `verified: true` from an earlier successful write, so never rely on it. Start the reviewer with
+   `--plan-unverified` (it then reports the plan check as "could not be confirmed", reason `script-failure`, whatever
+   `meta.json` says). State the error in the report, tell the user, and in `--ci` mode end the run with an error after
+   the report (see "Stopping").
 
-**Filling in a missing `impl-status`**: `/recommend-front-matter` only **lists** the specs that lack the field —
-it never writes a value, because it cannot know the real implementation state. So recommend this sequence
-instead of an automatic fix: run `/recommend-front-matter` to get the list of specs missing `impl-status`, check
-for each listed spec whether its behavior is actually implemented (the findings of this run already tell you for
-the specs checked here), then set `impl-status` yourself to the value that matches reality
-(`implemented` / `in-progress` / `not-implemented`). Never describe the field as something a command fills in
-automatically.
+### 4. Start `impl-reviewer`
 
-#### Downgrade Summary (required)
+Start one new `impl-reviewer` subagent per target spec, each time as a **new run** (never resume a previous run;
+`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules). Pass **paths and options only**:
 
-Every "specified in the spec but missing from the implementation" finding that landed in Warning or Info because
-of `impl-status` was a Critical in AI-SDD v4.x, where the classification was unconditional. A v4-era document set
-carries **no** `impl-status` at all, so **every** such finding is downgraded and a silent downgrade reads as
-"Critical count dropped to 0 — things improved."
+1. The **spec path** from `CHECK_SPEC_SPEC_FILES` (and a v4.x persistent `{feature}_design.md` from the mapping, when present)
+2. The **design draft paths** from `CHECK_SPEC_DESIGN_DRAFT_FILES` (none when the list is empty) and the ticket's
+   **tasks.md** path when `${SDD_TASK_PATH}/{ticket-number}/tasks.md` exists
+3. The **resolved path** of the cache directory (`${SDD_ROOT}/.cache/check-spec/` with the variable expanded; the
+   reviewer cannot expand variables). It holds `meta.json`, which also names the checklist (`checklist`), the plan
+   documents (`plan`) and the implementation log (`log`)
+4. `--lang <lang>` with the resolved `SDD_LANG` (`en` or `ja`; the reviewer cannot read environment variables)
+5. `--skip-shared-checks` for every run after the first (whether the change stays within the plan, and the checklist,
+   do not depend on the spec: they are judged once and merged)
+6. `--plan-unverified` when step 5 of "Collect the Change List and Diff" applied
 
-Always emit the counts, even when they are zero:
+Never pass the implementation conversation, your own reading of the change, or any explanation of why the code was
+written as it is. When there are no target specs, report "no target" (not an error) and start nothing.
 
-- `Downgraded to Warning (impl-status absent): N` — and list the specs whose front matter lacks the field
-- `Downgraded to Info (impl-status not-implemented / in-progress): N`
-
-State explicitly that these N findings are **not** resolved defects: they are undecidable or deferred, and the
-Critical count in the summary excludes them.
-
-This branching applies **only** to "function specified in the spec but missing from the implementation."
-Public API mismatches, data model mismatches, and behavior contradicting the spec remain unconditionally
-Critical regardless of `impl-status` — `impl-status` never excuses an implementation that diverges from what
-it claims to implement, only one that simply hasn't started yet.
-
-#### spec <-> Implementation Consistency
-
-| Check Target                | Verification Content                                            | Importance |
-|:----------------------------|:----------------------------------------------------------------|:-----------|
-| **Public API**              | Do public names, arguments, return values, CLI options, and environment variables match? | High |
-| **Data Model**              | Do entities, fields, types, and output structures match?        | High       |
-| **Behavior**                | Does observable behavior match the spec per requirement ID?     | High       |
-| **Functional Requirements** | Is each FR-xxx individually matched against the implementation? A closing sentence like "all FRs are implemented" does not satisfy this — show the matching implementation (or its absence) per FR-xxx | High       |
-| **Non-Functional Requirements** | Is each NFR-xxx individually matched against the implementation, the same way each FR-xxx is? A closing sentence like "all NFRs are correctly reflected" does not satisfy this — show the matching implementation (or its absence) per NFR-xxx | High       |
-| **Literal Values**          | Do thresholds, enum values, and constraint values match between spec and implementation? | High |
-| **Constraints**             | Does the implementation stay within the spec's stated constraints? | Medium  |
-
-#### design <-> Implementation Consistency (only when a design draft exists)
-
-Skip this table entirely when no design draft (or v4.x persisted design doc) is available.
-
-| Check Target                | Verification Content                               | Importance |
-|:----------------------------|:---------------------------------------------------|:-----------|
-| **Module Structure**        | Does directory/file structure match?               | Medium     |
-| **Technology Stack**        | Are documented libraries being used?               | Low        |
-
-#### Literal Value Consistency Check
-
-Compare literal values between spec and implementation (adding the design draft as a third layer when one
-exists) and detect drift:
-
-1. **Build a value table**: For each value extracted in step 2 (spec registry or body text), find the corresponding
-   value in the implementation (step 3 extraction sources), and in the design draft when present. Match by value
-   identifier, requirement ID (UR/FR/NFR-xxx), or surrounding context (setting name, column name, enum name).
-2. **Normalize before comparison**: Treat equivalent representations as equal (e.g., `70%` and `0.7`, `15s` and
-   `15000ms`). Report the comparison in the original notation of each layer.
-3. **Detect drift**: Report any layer whose value differs from the spec as a **Warning**, marking the drifting layer:
-
-   ```
-   [WARN] Value drift detected: rag_confidence_threshold
-     spec: 0.7 (§4.1, NFR-AI-005)
-     config.py: 0.6 ← drift
-   ```
-
-   Include a `design draft:` line only when a draft was actually loaded.
-
-4. **Enum / CHECK constraint completeness**: For enumerated values, compare the full member sets. A member present in
-   the implementation but missing from the spec's enumeration (or vice versa) is a drift, even if all other
-   members match.
-5. **Trace completeness**: If the spec registry entry references a requirement ID, verify the same ID appears in the
-   PRD <-> spec traceability table. Report missing IDs as a Warning.
-
-If a value exists in only one layer (e.g., a threshold hard-coded in the implementation with no spec mention),
-report it under "Implementation not documented in specs" instead of as drift.
+**Stopping**: if a subagent cannot be started, do not review inline and do not skip the review silently. Say in the
+output that the implementation review was not run and why; in `--ci` mode end the run with an error. When the report
+contains "could not be confirmed" (`verified` was still false, or the script failed), print the report, tell the user which `reason` applies,
+and in `--ci` mode end the run with an error: a change that could not be checked must not look checked.
+**`not-applicable` is not such a case**: with no ticket and no implementation log there is nothing to check, so the plan
+check is reported as "not applicable (not checked)" and `--ci` does not end with an error for it.
 
 ### 5. Discrepancy Classification
 
-**Severity is about impact, not detection confidence.** How certain you are that a finding is real (e.g.
-confirmed directly by reading the code vs. inferred from indirect evidence) is a different axis from how
-much it matters (whether it touches a public interface, externally observable behavior, or the data
-model, versus staying inside internal implementation detail). Do not substitute a confidence label for
-the classification below, and do not let findings default to the same severity just because your
-confidence in them happens to be equal — grade each by its own impact. A finding you are highly
-confident about can still be low severity (an internal-only detail), and a finding you are less certain
-about can still be Critical if, once confirmed, it would touch a public interface or the data model.
-
-Classify detected discrepancies as follows:
-
-**Critical (Immediate Action Required)**:
-
-- Public API mismatch (arguments, return value types, CLI options, environment variables)
-- Functions specified in the spec not implemented (see Unimplemented-Function Classification above — this is
-  Critical only for the `impl-status: "implemented"` case; the other two cases land in Warning/Info below)
-- Data model mismatch (entities, fields, types)
-- Behavior contradicting the spec
-
-**Warning (Action Recommended)**:
-
-- Functions specified in the spec not implemented, `impl-status` case: undecidable (see classification above —
-  count these in the Downgrade Summary)
-- Literal value drift (thresholds, enum values, CHECK constraint values differing between spec and implementation)
-- Requirement ID referenced by a spec registry entry missing from the traceability table
-- Implementation exceeding a constraint stated in the spec
-- Module structure mismatch (only when a design draft was loaded)
-- Classes/functions existing but not in documentation
-- Naming convention mismatch
-
-**Info (Reference)**:
-
-- Functions specified in the spec not implemented, `impl-status` case: expected (see classification above —
-  count these in the Downgrade Summary)
-- Design drafts left out of the check because they could not be scoped to this run
-  (scope `unscoped`), together with the `--ticket` recommendation
-- adr ↔ implementation drift is outside this check's scope (see Known Limitations)
-- Minor technology stack differences
-- Missing comments/documentation
+`impl-reviewer` classifies each finding as **Critical / Warning / Info** by impact (not by detection confidence) and
+classifies "specified but not implemented" by the spec's `impl-status`. See the `impl-review` skill for the rules;
+this skill only assembles the result. Always keep the **downgrade summary** (counts, even when zero) and the statement
+that **adr ↔ implementation drift is not checked**.
 
 ### 6. Comprehensive Review (--full option only)
 
@@ -402,7 +290,7 @@ When the `--full` option is specified, the `spec-reviewer` agent is invoked to p
 
 #### Agent Invocation (what to pass)
 
-Invoke `spec-reviewer` per target spec with:
+Invoke `spec-reviewer` per target spec, as a new subagent each time (`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules), with:
 
 1. The **spec path** from `CHECK_SPEC_SPEC_FILES` (the review target)
 2. The spec's **decision logs** — the entry's `adr` field in `CHECK_SPEC_MAPPING`, or the flat
@@ -421,7 +309,7 @@ Invoke `spec-reviewer` per target spec with:
 | **CONSTITUTION.md Compliance**  | Verify compliance with project principles                                |
 | **Completeness**                | Verify required sections (purpose, API, constraints, etc.) are present   |
 | **Clarity**                     | Detect vague descriptions ("nice to have", "appropriately", etc.)        |
-| **SysML Compliance**            | Verify requirement ID format (UR/FR/NFR-xxx) and traceability are proper |
+| **SysML Compliance**            | Verify requirement ID format (`UR_xxx` / `FR_xxx` / `NFR_xxx`; specification IDs are `SPEC_` + the requirement ID) and traceability are proper |
 
 #### Execution Timing
 
@@ -452,9 +340,18 @@ as **spec ↔ design (v4.x legacy)** and calls the no-source-at-all case `not ch
 **Note**: Comprehensive review requires additional execution time. For quick checks during development, run without
 `--full`, and use `--full` before PR creation or for periodic checks.
 
+### 7. Assemble the Report
+
+Merge the `impl-reviewer` reports (one per spec; the plan-scope result is judged once), the front matter findings and,
+with `--full`, the `spec-reviewer` summaries into one report. Do not re-judge or soften what the reviewer reported:
+copy its findings, severities and "could not be confirmed" statements as they are, and add only the cross-references
+this skill owns (scope confirmation result, selected design drafts and their selection basis, front matter, `--full`).
+
 ## Output
 
-Use the `templates/${SDD_LANG:-en}/check_spec_output.md` template for output formatting.
+Use the `templates/${SDD_LANG:-en}/check_spec_output.md` template for the assembled report. The findings
+sections follow `${CLAUDE_PLUGIN_ROOT}/shared/templates/${SDD_LANG:-en}/impl_review_output.md`, the format
+`impl-reviewer` writes in.
 
 ## Check Execution Timing
 
@@ -467,11 +364,14 @@ Use the `templates/${SDD_LANG:-en}/check_spec_output.md` template for output for
 
 ## Serena MCP Integration (Optional)
 
-If Serena MCP is enabled, high-precision consistency checking through semantic code analysis is possible.
+If Serena MCP is enabled, high-precision consistency checking through semantic code analysis is possible. The comparison is
+made by the `impl-reviewer` agent, so the symbol lookups are done there, with read-only tools only.
 
 ### Usage Conditions
 
-- `serena` is configured in `.mcp.json`
+- `serena` is configured in `.mcp.json`. The server must be named `serena`: the agent's tool list names the tools as
+  `mcp__serena__find_symbol`, `mcp__serena__find_referencing_symbols` and `mcp__serena__get_symbols_overview`. A server
+  under another name is not used (the check falls back to text search)
 - Target language's Language Server is supported (30+ languages supported)
 
 ### Additional Features When Serena is Enabled
@@ -482,6 +382,10 @@ If Serena MCP is enabled, high-precision consistency checking through semantic c
 |:---------------------------|:------------------------------------------------------------------------|
 | `find_symbol`              | Search implementation code for APIs/functions documented in spec        |
 | `find_referencing_symbols` | Understand usage locations of specific symbols to identify impact scope |
+| `get_symbols_overview`     | List the symbols of a file to compare its structure with the spec        |
+
+Serena's write-capable tools (replacing or inserting symbols, executing shell commands, writing memories) are **not**
+in the agent's tool list on purpose: the check must not change the implementation.
 
 #### Enhanced Check Items
 
@@ -492,12 +396,14 @@ If Serena MCP is enabled, high-precision consistency checking through semantic c
 
 #### Additional Output When Using Serena
 
-**Reference**: `examples/serena_symbol_analysis.md`
+The reviewer writes it in the "Serena symbol analysis" section of its report (layout example:
+`examples/serena_symbol_analysis.md`).
 
 ### Behavior When Serena is Not Configured
 
 Even without Serena, consistency checking is performed using traditional text-based search (Grep/Glob).
-Features are limited but work language-agnostically.
+Features are limited but work language-agnostically. The Serena tools simply do not exist for the agent, and their
+absence is never reported as a finding.
 
 ## Known Limitations
 
@@ -527,3 +433,5 @@ Features are limited but work language-agnostically.
 - If specifications are correct and implementation is wrong, fix implementation
 - Detail that the spec deliberately omits (internal structure, private helpers) is out of scope:
   record it under "Implementation not documented in specs" only when it changes observable behavior
+- Serena MCP stays optional: when it is configured, `impl-reviewer` uses its read-only symbol lookups (see "Serena MCP
+  Integration"); without it the check works through text search on any language
