@@ -1,6 +1,6 @@
 ---
 name: cross-prd-review
-description: "Five cross-PRD consistency perspectives (category boundaries, terminology, structure/notation, principle reference coverage, front matter labeling), review procedure, severity classification, fix proposal rules and output format. Preloaded by the cross-prd-reviewer agent through its skills field; not invoked directly."
+description: "Seven cross-PRD consistency perspectives (category boundaries, terminology, structure/notation, principle reference coverage, front matter labeling, granularity, coupling) plus project-specific document rules applied only when CONSTITUTION.md adopts them, review procedure, severity classification, fix proposal rules and output format. Preloaded by the cross-prd-reviewer agent through its skills field; not invoked directly."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep
@@ -31,7 +31,7 @@ Use the paths given; otherwise Glob every PRD under `${SDD_REQUIREMENT_PATH}` (i
 `{parent}/index.md` and child PRDs). At least two PRDs are required; if fewer exist, report that cross-PRD review is
 not applicable and recommend `prd-reviewer`.
 
-## Five Perspectives
+## Perspectives
 
 1. **Category boundary consistency**: Do "Out of Scope" sections cross-reference each other without contradiction?
    When PRD A delegates a responsibility to PRD B's category, does B cover it? Detect orphaned responsibilities (both
@@ -45,6 +45,25 @@ not applicable and recommend `prd-reviewer`.
    PRDs that should reference one but do not. If CONSTITUTION.md is missing, skip this perspective and say so.
 5. **Front matter labeling consistency**: Are `id`, `category`, `tags` labeled in a consistent style? Only style is in
    scope; format validity, id uniqueness and dependency direction belong to `front-matter-reviewer --cross-ref`.
+6. **Granularity**: Are use cases, FRs and URs at the same level of comparable size across PRDs? Flag a use case that
+   bundles several operations, or names a single operation while its siblings name a whole feature. Names at the same
+   level should share a pattern and leave room for future use cases of the same feature.
+7. **Coupling**: Can each sibling PRD be understood without reading another sibling's content? A requirement split
+   across two siblings ("decide it in A" + "follow it in B") signals a shared contract; propose pulling it into their
+   shared upstream PRD (the parent `index.md`, or a new PRD both depend on).
+
+## Project-Specific Document Rules (conditional)
+
+Apply a rule below **only when CONSTITUTION.md states it as a document rule**; never by default, since the default
+AI-SDD layout lets a parent `index.md` list its children and lets "Out of Scope" sections point at sibling categories.
+Where CONSTITUTION.md is stricter than this skill, it wins.
+
+| Rule (when adopted) | Flag |
+|:---|:---|
+| Siblings never refer to each other | A PRD not linked by `depends-on` that names another sibling or cites its IDs, file name or content |
+| Upstream does not know downstream | An upstream PRD that names, locates or cites IDs of a downstream PRD, including generic pointers such as "details are in each feature's PRD" |
+| Feature-scoped ID nesting | Feature IDs that are not siblings at the overview level, or detail IDs not nested under their feature's ID |
+| Table of contents and glossary outside PRDs | Feature detail or a PRD file list in the overview; a term used by two or more PRDs defined inside one of them |
 
 ## Responsibility Boundaries
 
@@ -70,7 +89,9 @@ not applicable and recommend `prd-reviewer`.
 5. **Principle coverage matrix**: Extract the principle ID pattern from CONSTITUTION.md headings (never assume a
    format such as B-001), Grep those IDs across PRDs, and flag a gap only when the principle clearly belongs to that
    PRD's category.
-6. **Classify and report**: Every finding names the file(s) and section(s).
+6. **Granularity and coupling**: Compare use case / FR / UR names and sizes at each level, and look for
+   requirements split across siblings. Then check the conditional rules adopted by CONSTITUTION.md, if any.
+7. **Classify and report**: Every finding names the file(s) and section(s).
    - `[must]`: contradiction or broken cross-reference (severity error)
    - `[recommend]`: inconsistency that will mislead readers or downstream automation (warning)
    - `[nits]`: cosmetic divergence (info)
@@ -98,6 +119,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/shared/references/fix_proposal_flow.md`.
 |:---|:---|:---|
 | Responsibility ownership disputes | Product judgment required | Confirm with user |
 | Splitting or merging PRD categories | Portfolio design decision | Recommend discussion |
+| Pulling a shared contract into an upstream PRD | Changes the PRD structure | Recommend discussion |
+| Uneven granularity (split or merge use cases) | Requirement structure decision | Confirm with user |
 | Which convention to standardize on | Project-wide policy | Present options |
 
 ## Best Practices

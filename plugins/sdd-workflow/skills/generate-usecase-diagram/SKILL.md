@@ -19,7 +19,7 @@ Generates a use case diagram in Mermaid flowchart format from business requireme
 **Read the following reference guides before generation:**
 
 - `references/usecase_diagram_guide.md` - Use case diagram notation and examples
-- `references/mermaid_notation_rules.md` - Mermaid flowchart syntax and styling
+- `references/mermaid_flowchart.md` - Mermaid flowchart syntax and styling
 - `references/output_format_example.md` - Exact markdown structure to return
 
 ## Hybrid Approach

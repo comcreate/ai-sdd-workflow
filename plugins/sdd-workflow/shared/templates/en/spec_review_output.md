@@ -95,11 +95,11 @@ The following sections need to be added:
 
 | Requirement ID | Requirement Type | PRD Requirement Content | Spec Mapping | Status |
 |:---|:---|:---|:---|:---|
-| UR-001 | User Requirement | {User requirement content} | {Corresponding user story} | 🟢 Covered / 🟡 Partially Covered |
-| FR-001 | Functional Requirement | {Functional requirement content} | {Corresponding functional requirement/API} | 🟢 Covered |
-| FR-002 | Functional Requirement | {Functional requirement content} | Not documented | 🔴 Not Covered |
-| NFR-001 | Non-Functional Requirement | {Non-functional requirement content} | {Corresponding constraints/quality requirements} | 🟢 Covered |
-| NFR-002 | Non-Functional Requirement | {Non-functional requirement content} | Partially documented | 🟡 Partially Covered |
+| UR_001 | User Requirement | {User requirement content} | {SPEC IDs of the requirements derived from it (a UR has no SPEC ID of its own)} | 🟢 Covered / 🟡 Partially Covered |
+| FR_001 | Functional Requirement | {Functional requirement content} | {SPEC_FR_001 / section} | 🟢 Covered |
+| FR_002 | Functional Requirement | {Functional requirement content} | Not documented | 🔴 Not Covered |
+| NFR_001 | Non-Functional Requirement | {Non-functional requirement content} | {SPEC_NFR_001 / section} | 🟢 Covered |
+| NFR_002 | Non-Functional Requirement | {Non-functional requirement content} | Partially documented | 🟡 Partially Covered |
 
 **Coverage (reference): {X}% ({Covered+Partially Covered}/{Total Requirements}) / Covered only: {Y}% ({Covered}/{Total Requirements}) / Partially Covered: {n} items / Not Covered: {n} items**
 
@@ -113,7 +113,7 @@ Judged with `ambiguity_criteria.md` (Section 1; NFR: Section 3 / `nfr_checklist.
 
 ##### 🔴 Not Covered Requirements ({n} items)
 
-###### FR-002: {Functional Requirement Title}
+###### FR_002: {Functional Requirement Title}
 
 **PRD Description**:
 ```
@@ -234,10 +234,10 @@ decision log is the normal state for a feature whose decisions have not been rec
 
 | Requirement ID | PRD Requirement Content | Spec Mapping | Status |
 |:---|:---|:---|:---|
-| UR-001 | {User requirement content} | {Corresponding user story} | 🟢 Covered / 🟡 Partially Covered |
-| FR-001 | {Functional requirement content} | {Corresponding functional requirement/API} | 🟢 Covered |
-| FR-002 | {Functional requirement content} | Not documented | 🔴 Not Covered |
-| NFR-001 | {Non-functional requirement content} | {Corresponding constraints/quality requirements} | 🟢 Covered |
+| UR_001 | {User requirement content} | {SPEC IDs of the requirements derived from it (a UR has no SPEC ID of its own)} | 🟢 Covered / 🟡 Partially Covered |
+| FR_001 | {Functional requirement content} | {SPEC_FR_001 / section} | 🟢 Covered |
+| FR_002 | {Functional requirement content} | Not documented | 🔴 Not Covered |
+| NFR_001 | {Non-functional requirement content} | {SPEC_NFR_001 / section} | 🟢 Covered |
 
 **Coverage (reference): {X}% ({Covered+Partially Covered}/{Total Requirements}) / Covered only: {Y}% ({Covered}/{Total Requirements}) / Partially Covered: {n} items / Not Covered: {n} items**
 

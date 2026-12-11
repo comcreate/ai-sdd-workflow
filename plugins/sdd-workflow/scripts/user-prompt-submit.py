@@ -6,12 +6,19 @@ and injects additional context prompting a vibe-detector style analysis.
 Detection only; never blocks the prompt.
 """
 
+import argparse
 import os
 import re
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from hook_common import emit_additional_context, read_stdin_json  # noqa: E402
+from hook_common import (  # noqa: E402
+    emit_additional_context,
+    get_project_root,
+    read_stdin_json,
+    resolve_project_root,
+)
 
 # (label, regex) pairs based on the vibe-detector skill detection patterns
 VAGUE_PATTERNS = [
@@ -35,8 +42,13 @@ def detect_vague_expressions(prompt: str) -> list:
     return matched
 
 
-def main() -> None:
+def main(*, codex: bool = False) -> None:
     payload = read_stdin_json()
+    if codex:
+        project_root = resolve_project_root(cwd=get_project_root(payload))
+        if not (Path(project_root) / ".sdd-config.json").is_file():
+            return
+
     prompt = payload.get("prompt", "")
     if not prompt:
         return
@@ -46,14 +58,20 @@ def main() -> None:
         return
 
     findings = "\n".join(f"- {item}" for item in matched)
+    guidance = (
+        "実装前に sdd-workflow:vibe-detector スキルを読み、ユーザーの指示を評価してください。"
+        if codex else
+        "Before doing anything else, invoke the Skill tool with skill \"sdd-workflow:vibe-detector\" "
+        "and the user prompt as its argument, and output its risk report before implementing."
+    )
     emit_additional_context(
         "UserPromptSubmit",
         "[AI-SDD] Potential Vibe Coding signals detected in the user prompt:\n"
-        f"{findings}\n"
-        "Before doing anything else, invoke the Skill tool with skill \"sdd-workflow:vibe-detector\" "
-        "and the user prompt as its argument, and output its risk report before implementing.",
+        f"{findings}\n{guidance}",
     )
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--codex", action="store_true")
+    main(codex=parser.parse_args().codex)

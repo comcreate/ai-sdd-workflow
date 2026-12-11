@@ -5,7 +5,7 @@ argument-hint: "<subcommand> [arguments]"
 license: MIT
 user-invocable: true
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Skill, Edit(.sdd/**), Edit(CLAUDE.md), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/constitution/scripts/validate-files.py" *)
+allowed-tools: Read, Glob, Grep, Skill, Edit(.sdd/**), Edit(CLAUDE.md)
 ---
 
 # Constitution - Project Principles Management
@@ -17,9 +17,9 @@ and verify that all specifications and design documents comply with them.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Recommended Directory Structure, § Importance of CONSTITUTION.md Compliance Check
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Recommended Directory Structure, § Importance of CONSTITUTION.md Compliance Check
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Language Configuration
 
@@ -172,50 +172,15 @@ State the impact on existing implementations, and why, in the amendment PR so a 
 
 Verify all specifications and design documents comply with constitution by running `/constitution validate`.
 
-**Optimized Execution Flow**:
+This subcommand does not validate in the current conversation: the check must not inherit what the author of a
+document believed about it. Call the `constitution-validate` skill with the Skill tool (it runs in a **forked context**
+that does not hold this conversation, and it reads files only) and relay its report to the user as it is. Pass nothing
+about this conversation: no summary, no opinion on how the documents comply.
 
-**Phase 1: Shell Script** - Execute `python3 "${CLAUDE_PLUGIN_ROOT}/skills/constitution/scripts/validate-files.py"` to
-scan file structure.
-
-This script:
-
-1. Scans all requirement files (`${CLAUDE_PROJECT_DIR}/${SDD_REQUIREMENT_PATH}/**/*.md`)
-2. Scans all specification files (every `.md` under `${SDD_SPECIFICATION_PATH}` except `*_design.md` — the
-   `_spec` suffix is optional there)
-3. Scans v4.x persistent design docs (`*_design.md`) separately, where a project still has them
-4. Generates file lists and summary JSON
-5. Exports environment variables to `$CLAUDE_ENV_FILE`:
-    - `CONSTITUTION_REQUIREMENT_FILES` - List of requirement files
-    - `CONSTITUTION_SPEC_FILES` - List of spec files
-    - `CONSTITUTION_DESIGN_FILES` - List of design files
-    - `CONSTITUTION_SUMMARY` - JSON summary with file counts
-
-**Phase 2: Claude** - Read files from pre-scanned lists and validate content
-
-**Validation Targets**:
-
-- `${CLAUDE_PROJECT_DIR}/${SDD_REQUIREMENT_PATH}/**/*.md` (PRDs)
-- `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/**/*.md` (abstract specs, suffix optional)
-- `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/**/*_design.md` (v4.x persistent design docs, when present)
-- `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/PRD_TEMPLATE.md`
-- `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/SPECIFICATION_TEMPLATE.md`
-- `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/DESIGN_DOC_TEMPLATE.md`
-- `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/ADR_TEMPLATE.md`
-
-Not scanned by this skill: `${SDD_TASK_PATH}/{ticket-number}/design-draft.md` (temporary, deleted after
-implementation) and `${SDD_ADR_PATH}/**/*.md`. Principle compliance for those is reviewed while the ticket is
-open, not by this validation pass.
-
-**Validation Items**:
-
-| Validation Item             | Check Content                                  |
-|:----------------------------|:-----------------------------------------------|
-| **Principle Mention**       | Are principles mentioned in specs/designs?     |
-| **Principle Compliance**    | Do implementation decisions follow principles? |
-| **Contradiction Detection** | Are there descriptions contrary to principles? |
-| **Template Sync**           | Do templates reflect latest constitution?      |
-
-**Validation Output Format**: See `examples/validation_report.md` for the complete report template.
+If the skill cannot be called, or the forked context cannot be created, **do not validate inline and do not skip it
+silently**: report that the validation was not run and why. `/constitution` has no `--ci` mode, so the report itself
+is the signal: a non-interactive caller (a CI wrapper) must treat "validation was not run" as a failure, never as a pass. Validation targets, items and the script it runs are
+described in `constitution-validate`; the report layout is `examples/validation_report.md`.
 
 ### 6. Sync Principles (sync)
 

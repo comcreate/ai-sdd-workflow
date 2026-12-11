@@ -31,7 +31,7 @@ Understand AI-SDD principles.
 
 This skill follows AI-SDD principles for Vibe Coding detection.
 
-See `references/prerequisites_directory_paths.md` for directory path resolution using `SDD_*` environment variables.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` for directory path resolution using `SDD_*` environment variables.
 
 ## Input
 
@@ -81,7 +81,10 @@ It receives user input context for analysis.
 | **High**   | No specs + vague instructions (any viewpoint missing)          | **Require** specification creation before implementation |
 | **Medium** | No specs + clear request (no viewpoint missing)                | Create or confirm specs before implementation            |
 | **Medium** | Specs exist + some ambiguity                                   | Clarify ambiguous points before implementation           |
-| **Low**    | Specs exist + clear requirements                               | Can start implementation                                 |
+| **Low**    | Specs exist + clear requirements                               | Implementation can be started (the human decides)        |
+
+**A human decides whether to start implementing.** The risk level and the recommended starting phase are guides for that
+decision, not a gate this skill opens or closes: report them, and leave the decision to the person.
 
 This table is a summary; the canonical, detailed criteria (viewpoint checks V1–V6, per-requirement ○/△/× marks, NFR levels and
 aggregation) are in `${CLAUDE_PLUGIN_ROOT}/shared/references/ambiguity_criteria.md`. The "no specs + clear request" row is an
@@ -116,6 +119,11 @@ See `references/detection_response_flow.md` for the step-by-step response flow.
 Read `templates/${SDD_LANG:-en}/risk_report.md` and use it for risk detection output.
 
 **If template does not exist**: Use `templates/${SDD_LANG:-en}/risk_report_fallback.md` as the output structure.
+
+Keep the template's risk-level line as its own line, exactly once, with the placeholder replaced by the one level you
+chose (for example `### Risk Level: Medium`, or `### リスクレベル: 🟡 中` in the ja template). Do not restate the
+level as another labeled line or move it into a sentence; elsewhere in the report, refer to it without the template's
+risk-level label.
 
 ## Escalation When Specifications Are Insufficient
 

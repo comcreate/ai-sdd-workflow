@@ -1,7 +1,7 @@
 {
   "name": "sdd-workflow",
   "description": "A unified plugin supporting AI-driven Specification-Driven Development (AI-SDD) workflow. Prevents Vibe Coding problems and achieves high-quality implementations using specifications as the source of truth. Supports multiple languages via SDD_LANG configuration.",
-  "version": "5.3.5",
+  "version": "5.4.0",
   "author": {
     "name": "toshiki.imagawa",
     "url": "https://github.com/ToshikiImagawa"
@@ -11,7 +11,10 @@
     "./agents/clarification-assistant.md",
     "./agents/cross-prd-reviewer.md",
     "./agents/front-matter-reviewer.md",
+    "./agents/impl-reviewer.md",
+    "./agents/implementer.md",
     "./agents/prd-reviewer.md",
+    "./agents/readiness-reviewer.md",
     "./agents/requirement-analyzer.md",
     "./agents/spec-reviewer.md"
   ]

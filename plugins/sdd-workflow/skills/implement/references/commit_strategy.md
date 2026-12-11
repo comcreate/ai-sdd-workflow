@@ -15,7 +15,7 @@
 
 ```
 Before: /clarify -> /task-breakdown -> /implement
-During: /implement (continuous /check-spec)
+During: /implement (run /check-spec after each stop point and at completion)
 After: /implement -> /check-spec -> /task-cleanup -> PR
 ```
 

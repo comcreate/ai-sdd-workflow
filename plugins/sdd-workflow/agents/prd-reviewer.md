@@ -1,6 +1,6 @@
 ---
 name: prd-reviewer
-description: "Use this agent when PRD (Product Requirements Document) review is requested, after running /generate-prd command when quality checks are needed, or when users say 'review PRD', 'check requirements spec', or 'review requirements'. Reviews .sdd/requirement/*.md PRD files for CONSTITUTION.md compliance, SysML requirements diagram format validity, required section completeness, and requirement ID traceability. Generates fix proposals for detected violations. Requires the PRD file path to review. Note: spec/design reviews are handled by spec-reviewer."
+description: "Use this agent when PRD (Product Requirements Document) review is requested, after running /generate-prd command when quality checks are needed, or when users say 'review PRD', 'check requirements spec', or 'review requirements'. Reviews .sdd/requirement/*.md PRD files for CONSTITUTION.md compliance, SysML requirements diagram format validity, required section completeness, requirement ID traceability, content-based sentence boundary (user-visible promise vs. method that belongs to spec/design), and UR/FR/NFR/use case classification. Generates fix proposals for detected violations. Requires the PRD file path to review. Note: spec/design reviews are handled by spec-reviewer."
 model: sonnet
 color: orange
 tools: Read, Glob, Grep, AskUserQuestion
@@ -24,7 +24,7 @@ $ARGUMENTS
 PRD review report: evaluation summary, items requiring fixes, recommended improvements, fix proposal summary. Usage
 example: `${CLAUDE_PLUGIN_ROOT}/shared/examples/prd_reviewer_usage.md`.
 
-## Fresh Context (EGM)
+## Fresh Context
 
 Start in a fresh context and judge only from the input above, the files you read, and the preloaded skill. If a fresh
 context cannot be established (target missing, author rationale passed in as evidence, resumed on a previous run for

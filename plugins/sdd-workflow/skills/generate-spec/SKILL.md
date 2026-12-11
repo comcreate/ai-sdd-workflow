@@ -23,9 +23,11 @@ It does not read credentials or any other environment variable.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Dependencies, § Task Type Determination
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Dependencies, § Task Type Determination
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+
+**Read when drawing a diagram:** `references/mermaid_class_sequence.md` - Mermaid class and sequence diagram syntax
 
 ### Template Preparation Flow (Optimized)
 
@@ -62,7 +64,7 @@ $ARGUMENTS
 |:---------------------------|:---------|:-----------------------------------------------------------------------------------------------------------------------------|
 | `requirements-description` | Yes      | Feature description text. Feature name is extracted from description                                                         |
 | `--ticket <number>`        | -        | Ticket number (GitHub issue number, JIRA key, etc.) that identifies the Design Doc draft location `task/{ticket-number}/design-draft.md`. If omitted in interactive mode, resolved during Missing Information Confirmation (step 3, before the existing-document check). Required in `--ci` mode (see "Ticket Number Resolution" below) |
-| `--ci`                     | -        | CI/non-interactive mode. Skips Vibe Coding check, auto-approves overwrites, skips spec-reviewer, always generates Design Doc |
+| `--ci`                     | -        | CI/non-interactive mode. Skips Vibe Coding check, overwrites only the target spec/design file without asking, always generates Design Doc. spec-reviewer still runs; its fix proposals are reported, not applied |
 | `--amend`                  | -        | Amend mode: append only the new content to the existing spec instead of regenerating it (requires an existing spec; error if none exists). Applies to the Abstract Specification only — the Design Doc draft is always regenerated fresh per ticket |
 
 ### Ticket Number Resolution
@@ -118,10 +120,10 @@ Extract/infer the following from input:
 | **Feature Name**            | Identifier used for filename | Yes      |
 | **Background**              | Why this feature is needed   | Yes      |
 | **Purpose**                 | What to achieve              | Yes      |
-| **Functional Requirements** | List of required functions   | Yes      |
-| **Public API**              | Interfaces users will use    |          |
-| **Data Model**              | Major types/entities         |          |
-| **Behavior**                | Major use cases/sequences    |          |
+| **Requirement IDs**         | PRD requirement IDs to specify (the requirements themselves stay in the PRD) | Yes |
+| **Behavior per requirement**| Preconditions, normal behavior, input conditions, errors, boundary values, acceptance criteria | Yes |
+| **Operations**              | Operations users see: name, input, output, errors |          |
+| **Data Items**              | Logical data items (name, meaning, required, constraints) |          |
 
 **For Design Doc (Technical Design Document)**:
 
@@ -170,15 +172,15 @@ violation or proposed for deletion.
 
 **If PRD exists**:
 
-- Pre-load PRD and understand requirement IDs (UR-xxx, FR-xxx, NFR-xxx) and functional requirements
+- Pre-load PRD and understand requirement IDs (`UR_xxx`, `FR_xxx`, `NFR_xxx`, `IR_xxx`, `DC_xxx`) and their acceptance conditions
 - Ensure generated spec covers PRD requirements
-- Reference PRD requirement IDs in spec's "Functional Requirements" section
+- Do not copy requirement definitions into the spec. Put every PRD requirement ID in the spec's requirement-to-specification map (§3) and write one specification per ID (§4), with a specification ID derived from the requirement ID (`SPEC_FR_001`; split with an uppercase letter, `SPEC_FR_001_A`). Spell IDs the way the PRD does (`FR_001`, never `FR-001`)
 
 **If spec exists**:
 
 | Mode                    | Action                                                                                  |
 |:------------------------|:------------------------------------------------------------------------------------------|
-| CI Mode (`--ci`)        | Overwrite without confirmation                                                          |
+| CI Mode (`--ci`)        | Overwrite only the target spec/design file (no one can answer in CI)                    |
 | `--amend`               | Append only the new content (see "Amend Mode" under Phase 1 below); error if no spec exists |
 | Interactive (default)   | Confirm with user whether to overwrite (suggest `--amend` if the change is additive)    |
 
@@ -200,7 +202,7 @@ Follow these steps to prepare the template:
 - Replace template placeholders (`{Feature Name}`, etc.) based on input content
 - Sections with `<MUST>` markers are required, `<RECOMMENDED>` are recommended, `<OPTIONAL>` are optional
 - Remove section requirement markers (`<MUST>`/`<RECOMMENDED>`/`<OPTIONAL>`) from headings in the final output — they are author-facing guides only and must not appear in the generated document
-- Reference PRD requirement IDs (UR-xxx, FR-xxx, NFR-xxx) in functional requirements
+- Reference PRD requirement IDs (`UR_xxx`, `FR_xxx`, `NFR_xxx`, `IR_xxx`, `DC_xxx`) in the requirement-to-specification map
 - If a functional/non-functional requirement's content cannot be directly derived from the PRD requirement ID it
   cites (i.e., it is an inference or assumption filling a gap the PRD left open), disclose that inference in the
   spec itself next to the requirement (e.g., append "（推測・要確認）" / "(inferred — needs confirmation)").
@@ -218,12 +220,13 @@ Follow these steps to prepare the template:
 Skip full regeneration. Instead:
 
 1. Read the existing spec in full — this is the base; do not rewrite its existing prose or tables.
-2. Extract existing functional/non-functional requirement IDs (`FR-xxx`, `NFR-xxx`) from §3 and determine the
-   highest numeric suffix per prefix.
-3. Generate only the new functional/non-functional requirements introduced by this invocation's input, numbered
-   continuing from the existing maximum.
-4. Append the new rows to the existing tables in §3, and append any new content (e.g. new API entries, new data
-   model fields) only to the relevant existing sections — never rewrite sections unrelated to the new content.
+2. Extract the requirement IDs already mapped in §3 (requirement-to-specification map) and the specification IDs in §4.
+3. Generate specifications only for requirement IDs introduced by this invocation's input (the PRD owns requirement
+   numbering; the spec never numbers requirements). Derive each new specification ID from its requirement ID.
+4. Append the new rows to the §3 map and the new specifications to §4, and append any new content (e.g. new operations,
+   new data items) only to the relevant existing sections — never rewrite sections unrelated to the new content.
+   A legacy spec that still has a hyphenated `FR-001` requirement table is left as it is; propose migrating it
+   (move the definitions to the PRD, map each PRD ID to a `SPEC_` ID) instead of extending the table.
 5. Front matter: keep all existing fields except `updated` (today) and `sdd-version` (current plugin version).
 
 ### Phase 2: Technical Design Document (Plan Phase)
@@ -265,7 +268,7 @@ Skip Design Doc generation and confirm with user in the following cases:
 
 Generated specs and design docs must include YAML front matter at the top of the file.
 
-See `references/front_matter_spec_design.md` for full schema definition, dependency direction rules, and validation checklist.
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_design.md` for full schema definition, dependency direction rules, and validation checklist.
 
 ### Common Field Rule
 
@@ -313,9 +316,9 @@ If PRD exists, perform the following consistency checks on generated spec and re
 
 | Check Item                                | Verification Content                                                         |
 |:------------------------------------------|:-----------------------------------------------------------------------------|
-| **Requirement Coverage**                  | Are all PRD functional requirements (FR-xxx) covered in spec?                |
-| **Requirement ID References**             | Do spec functional requirements appropriately reference PRD requirement IDs? |
-| **Non-Functional Requirement Reflection** | Are PRD non-functional requirements (NFR-xxx) reflected in spec?             |
+| **Requirement Coverage**                  | Is every PRD requirement ID (FR_xxx etc.) in the §3 map, with a specification?   |
+| **Requirement ID References**             | Is each specification ID derived from its requirement ID (`SPEC_` + ID)?        |
+| **Non-Functional Requirement Reflection** | Are PRD non-functional requirements (NFR_xxx) specified as observable behavior with measurement conditions? |
 | **Terminology Consistency**               | Is the same terminology used in PRD and spec?                                |
 
 ### Handling Inconsistencies
@@ -342,9 +345,9 @@ For hierarchical structure, parent feature PRD is `${CLAUDE_PROJECT_DIR}/${SDD_R
 
 2. **Consistency Check**:
     - If PRD exists: Verify and reflect PRD <-> spec consistency
-    - Verify spec <-> design consistency: concretely, re-read spec's Public API section and design's Interface
-      Definition section side by side and confirm every member (name, parameters, return type, sync vs. async)
-      matches. If design intentionally restructures an interface from what spec declares (e.g., splitting a
+    - Verify spec <-> design consistency: concretely, re-read spec's Operations section and design's Interface
+      Definition section side by side and confirm every operation (name, inputs, outputs, errors) appears with
+      the same meaning; the design adds the typed signatures (parameters, return type, sync vs. async). If design intentionally restructures an interface from what spec declares (e.g., splitting a
       method into a separate interface, or changing sync to async), record that change and its rationale in
       Design Decisions — do not let the two documents drift silently out of sync
 
@@ -360,8 +363,8 @@ The following verifications are automatically performed during generation:
 
 - [x] **Principle Compliance Check via spec-reviewer**: Verify compliance with CONSTITUTION.md
 - [x] **PRD Consistency Check**: Confirm requirement ID references and functional requirement coverage
-- [x] **Spec-Design API Consistency Check**: Confirm every member of spec's Public API section appears in
-  design's Interface Definition section with a matching signature; any intentional restructuring is recorded
+- [x] **Spec-Design API Consistency Check**: Confirm every operation of spec's Operations section appears in
+  design's Interface Definition section with matching name, inputs, outputs and errors (the design adds the typed signature); any intentional restructuring is recorded
   in Design Decisions (see "Consistency Check" under Post-Generation Actions above)
 - [x] **Template Compliance Check**: Verify presence of required sections
 - [x] **No Marker Residue Check**: Confirm `<MUST>`/`<RECOMMENDED>`/`<OPTIONAL>` markers are removed from headings
@@ -437,7 +440,8 @@ After loading CONSTITUTION.md, understand the following principles and ensure sp
 
 ## Principle Compliance Check with spec-reviewer (Required)
 
-> **CI Mode**: If `--ci` flag is specified, skip principle compliance check.
+> **CI Mode**: Still run this check. Apply no fix; list the proposals as "not applied (CI)". If a subagent cannot
+> be started, end with an error. Invocation follows `${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules.
 
 After spec and design generation, **you must call the `spec-reviewer` agent to check principle compliance**.
 

@@ -71,23 +71,25 @@ The user profile module manages user profile information, including personal dat
 
 Allow users to view and edit their profile information, upload profile pictures, and control visibility settings.
 
-## Functional Requirements
+## Observed Behavior (Specification per Requirement ID)
+
+The requirement IDs are provisional (no Requirement exists yet); move them into the Requirement when it is written.
 
 ### Existing Implementation
 
-- **FR-001**: Users can view their profile
+- **SPEC_FR_001** (provisional FR_001): Users can view their profile
   - Implementation: `src/profile/view.ts:15-45`
   - Status: ✅ Implemented
 
-- **FR-002**: Users can edit profile fields (name, bio, email)
+- **SPEC_FR_002** (provisional FR_002): Users can edit profile fields (name, bio, email)
   - Implementation: `src/profile/edit.ts:20-80`
   - Status: ✅ Implemented
 
-- **FR-003**: Users can upload and update avatar images
+- **SPEC_FR_003** (provisional FR_003): Users can upload and update avatar images
   - Implementation: `src/profile/avatar.ts:10-60`
   - Status: ✅ Implemented
 
-- **FR-004**: Profile validation (email format, bio length)
+- **SPEC_FR_004** (provisional FR_004): Profile validation (email format, bio length)
   - Implementation: `src/utils/profile-validator.ts:5-40`
   - Status: ✅ Implemented
 
@@ -96,43 +98,27 @@ Allow users to view and edit their profile information, upload profile pictures,
 - **Gap-001**: No privacy controls (all profiles are public)
 - **Gap-002**: Avatar size validation is inconsistent
 
-## Non-Functional Requirements
+### SPEC_NFR_001: Avatar upload size (provisional NFR_001)
 
-### Performance
+- Observable behavior: an avatar upload over 5MB is rejected
+- Measurement conditions: not measured (limit read from code)
 
-- Avatar upload limit: 5MB (observed in code)
-- No caching mechanism observed
+## Operations (Public Interface)
 
-### Security
+| Operation | Provisional requirement ID | Input | Output | Errors |
+|-----------|----------------------------|-------|--------|--------|
+| GET /api/profile/:userId | FR_001 | user ID | profile data | not found |
+| POST /api/profile/update | FR_002 | name, bio, email | updated profile | validation error |
+| POST /api/profile/avatar | FR_003 | image file | avatar URL | file too large |
 
-- Email validation: Regex-based (may need improvement)
-- No rate limiting on profile updates
+## Data Items
 
-## Interface Specifications
-
-### Public API
-
-**GET /api/profile/:userId** - Returns user profile data
-**POST /api/profile/update** - Updates profile fields
-**POST /api/profile/avatar** - Uploads new avatar
-
-## Dependencies
-
-- `express`, `multer`, `sharp`, `@prisma/client`
-
-## Data Model
-
-```sql
-table User {
-  id: string (PK)
-  name: string
-  email: string (unique)
-  bio: string (nullable)
-  avatarUrl: string (nullable)
-  createdAt: datetime
-  updatedAt: datetime
-}
-```
+| Data | Item | Meaning | Required | Constraints |
+|------|------|---------|----------|-------------|
+| User | name | display name | Yes | — |
+| User | email | contact address | Yes | unique, email format |
+| User | bio | self introduction | No | length limit |
+| User | avatarUrl | avatar image location | No | — |
 ````
 
 #### Step 3.2: Generate the Design Draft

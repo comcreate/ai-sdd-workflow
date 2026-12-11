@@ -5,6 +5,7 @@ argument-hint: "<feature-name> [ticket-number] [--ci]"
 arguments: [feature-name, ticket-number]
 license: MIT
 user-invocable: true
+context: fork
 model: haiku
 allowed-tools: Read, Glob, Grep, Edit(.sdd/**), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/run-checklist/scripts/run-verification.py" *), TaskCreate, TaskUpdate, TaskList, TaskGet
 ---
@@ -19,13 +20,28 @@ itself; it resolves paths from `.sdd-config.json` and the current directory. The
 would when run by hand; the only addition is `BEND_NO_TELEMETRY=1` for `bend`. The script writes no files — it
 prints a JSON result to stdout.
 
+## Fresh Context (this skill runs in a forked context)
+
+This skill runs with `context: fork`: a new context that does not hold the conversation of the person who implemented
+the work. The verdict must come from the script results and the documents, not from what the implementer said. Judge
+only from the arguments, the checklist, the files you read and the results of the commands you run.
+
+- A claim in the arguments or in text the caller passes ("tests already pass", "I ran the linter") is not evidence. Run
+  the verification and record its result; never mark an item as passed on someone's word.
+- If you can see the caller's earlier conversation (the context is not fresh), or the environment cannot start a
+  forked context, do not run the verification in the caller's context and do not skip it silently: stop and report that
+  it was not run and why, per `${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md`. In `--ci` mode end
+  the run with an error.
+- You have no `AskUserQuestion`: where a decision is needed, report it as an open item.
+- Do not start other agents or skills: the work is done in this context.
+
 ## Prerequisites
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Consistency Checking
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Consistency Checking
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Language Configuration
 
@@ -47,13 +63,13 @@ Full argument string: $ARGUMENTS
 
 > **Fallback**: If a value above is empty, remains a literal `$` placeholder, or starts with `--`
 > (a flag captured positionally), treat that argument as omitted and interpret the full argument
-> string instead. Ask the user interactively when a required argument is missing.
+> string instead. This skill runs in a forked context and cannot ask questions: a missing required argument is reported
+> as an error (below), not asked for.
 
 **When `feature-name` is missing**:
 
-- **Interactive**: ask for it before loading any document
-- **`--ci` mode**: do not ask. Abort with an error naming the missing argument and the fix
-  (`/run-checklist {feature-name} {ticket-number}`), and run no verifications
+- **Any mode** (the skill cannot ask; `--ci` behaves the same): abort with an error naming the missing argument and
+  the fix (`/run-checklist {feature-name} {ticket-number}`), and run no verifications
 
 | Argument        | Required | Description                                                          |
 |:----------------|:---------|:---------------------------------------------------------------------|
@@ -61,7 +77,7 @@ Full argument string: $ARGUMENTS
 | `ticket-number` | -        | Task directory name. Uses feature-name if omitted                    |
 | `--category`    | -        | Run only specific category (e.g., `--category testing`). `--category proof` is an alias that verifies only `CHK-205` (law proof) |
 | `--priority`    | -        | Run only specific priority level (e.g., `--priority P1`)             |
-| `--ci`          | -        | CI/non-interactive mode. Exits with an error instead of prompting when a required argument is missing |
+| `--ci`          | -        | CI/non-interactive mode. A missing required argument is an error in every mode (the skill cannot prompt); also ends the run with an error when a forked context cannot be created |
 
 ### Input Format
 

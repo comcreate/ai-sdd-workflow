@@ -40,6 +40,7 @@ It addresses the following issues in traditional development:
 | **Design Decision Transparency** | Clarify the **"why"** that code alone cannot convey through specifications             |
 | **Knowledge Asset Persistence**  | Prevent documentation bloat and maintain only the latest design intent persistently    |
 | **PRD Non-Automation**           | **Never auto-update** the PRD from downstream changes; contradictions are reported and resolved by a human, not silently reconciled |
+| **Fresh-Context Review**         | The author drafts, a reviewer in a **fresh context** checks only the documents, an implementer in a fresh context builds from the approved documents, and a human approves (see "Drafting, Review and Approval") |
 
 ## Four Structured Phases
 
@@ -95,8 +96,7 @@ The `id_conventions` section defines regex patterns for requirement ID naming co
 {
   "id_conventions": {
     "prd_functional": "^FR_[A-Z]+_\\d{3}$",
-    "spec_functional": "^FR-[A-Z]+-\\d{3}'?$",
-    "spec_refined_relation": "^FR-{domain}-{prd_num}'$"
+    "spec": "^SPEC_(FR|NFR|IR)_[A-Z]+_\\d{3}(_\\d{2})*(_[A-Z])?$"
   }
 }
 ```
@@ -104,8 +104,7 @@ The `id_conventions` section defines regex patterns for requirement ID naming co
 | Item                    | Description                                                                          |
 |:------------------------|:--------------------------------------------------------------------------------------|
 | `prd_functional`        | Regex for functional requirement IDs in PRD documents                                  |
-| `spec_functional`       | Regex for functional requirement IDs in specification documents                        |
-| `spec_refined_relation` | Pattern linking a refined spec ID to its PRD source (`{domain}`, `{prd_num}` are placeholders) |
+| `spec`                  | Regex for specification IDs: `SPEC_` + the requirement ID it specifies (`SPEC_FR_001`; a split one gets a letter, `SPEC_FR_001_A`). The example above is for a project whose requirement IDs carry a domain (`FR_AUTH_001` → `SPEC_FR_AUTH_001`) |
 
 Keys are free-form: define one entry per ID family used in the project (e.g., `prd_interface`, `design_constraint`).
 If `id_conventions` is not configured, agents infer the dominant pattern from existing IDs.
@@ -345,32 +344,34 @@ graph RL
 
 ## Role of Each Document and Abstraction Level
 
-### 1. PRD / Requirements Diagram (`requirement/`)
+### 1. Requirement: PRD and Requirements Definition (`requirement/`)
 
-**Abstraction Level: Highest** | **Focus: What to build, why to build it**
+**Abstraction Level: Highest** | **Focus: What is needed, why it is needed**
 
 | Item                  | Details                                                                                                      |
 |:----------------------|:-------------------------------------------------------------------------------------------------------------|
-| **Purpose**           | Define high-level product requirements (business value)                                                      |
-| **Content**           | User requirements, functional requirements, non-functional requirements in SysML requirements diagram format |
+| **Purpose**           | Define user requirements and the requirements derived from them (business value)                              |
+| **Content**           | User requirements (UR) and requirements (FR / NFR / IR / DC), each with an acceptance condition, in SysML requirements diagram format. The PRD and the requirements definition are one document |
 | **Technical Details** | **Not included**                                                                                             |
 | **SysML Elements**    | Requirements Diagram (req)                                                                                   |
 
 ### 2. Abstract Specification (`*_spec.md`)
 
-**Abstraction Level: High** | **Focus: System logical structure and behavior**
+**Abstraction Level: High** | **Focus: How it behaves, what to build (per requirement ID)**
 
 | Item                  | Details                                                                                    |
 |:----------------------|:-------------------------------------------------------------------------------------------|
-| **Purpose**           | Define the **logical, abstract structure** of the system to fulfill PRD requirements       |
-| **Content**           | Public API, data models, abstraction of behavior                                           |
+| **Purpose**           | Define the **observable behavior** that fulfills each PRD requirement ("how it behaves", "what to build") |
+| **Content**           | Per requirement ID (`SPEC_` + the ID): preconditions/postconditions, behavior, input conditions, errors, boundary values, acceptance criteria; operations (name, input, output, errors); logical data items |
 | **Technical Details** | **Not included** (abstract models only)                                                    |
 | **SysML Elements**    | Block Definition Diagram (bdd), Sequence Diagram (sd), Activity Diagram (act)              |
 | **Role**              | Functions as **guardrails** for AI, enabling judgment of design philosophy and correctness |
 
-**Required Sections**: Background, Overview, API
-**Recommended Sections**: Requirements Definition, Use Cases
-**Optional Sections**: Type Definitions, Glossary, Behavior Diagrams, Constraints
+**Required Sections**: Background, Overview, Requirement-to-Specification Map, Specifications per requirement ID (preconditions/postconditions, behavior, input conditions, errors, boundary values, acceptance criteria), Operations
+**Recommended Sections**: Behavior Examples (scenarios)
+**Optional Sections**: Data Item Definitions, Glossary, Behavior Diagrams, Constraints That Affect Behavior
+
+Requirements (UR / FR / NFR / IR / DC) are defined only in the PRD (requirement document); the spec refers to them by ID and derives its own ID from the requirement ID (`SPEC_FR_001`).
 
 ### 3. Technical Design Document (`task/{ticket-number}/design-draft.md`)
 
@@ -460,12 +461,35 @@ are **not** used for entry-to-entry reversals — they deprecate a whole decisio
 
 The AI-SDD workflow provides specialized review agents for each document type.
 
+### Drafting, Review and Approval
+
+AI-SDD separates four roles:
+
+| Role | Who | Context |
+|:--|:--|:--|
+| **Draft** | The main session running `/generate-prd`, `/generate-spec`, etc. | Holds the project context and the conversation |
+| **Review** | A review agent started as a new subagent (or a forked check skill) | Sees only the target document paths and the files it reads itself, never the author's conversation |
+| **Implement** | The `implementer` agent started by `/implement` as a new subagent | Sees only the approved design draft, `tasks.md`, the documents they reference and the existing code. It stops and reports where a decision is needed |
+| **Approve** | A human | Decides trade-offs, accepts or rejects the fix proposals, marks the design draft `approved` before implementation starts, and decides whether a spec becomes `approved` |
+
+- Pass a review agent only the paths of the documents to review, not the author's rationale or conversation excerpts.
+  A reviewer that shares the author's history tends to confirm the author's assumptions instead of checking them.
+- Implementation starts only after a human has marked the design draft `status: approved`; the implementer confirms it
+  before changing anything. Whether to start implementing is the human's decision: risk levels, recommended starting
+  phases and clarity scores are guides.
+- When a fresh context cannot be established, the review or implementation stops and reports that it was not run. It
+  never continues silently, never implements in place of the implementer, and never returns a partial report that
+  looks complete.
+- The full rules and stop conditions are defined in the plugin's `shared/references/fresh_context_principle.md`.
+
 ### Document Review Agents
 
 | Agent | Target Documents | Role |
 |:--|:--|:--|
 | `prd-reviewer` | PRD (`requirement/`) | PRD quality review and CONSTITUTION.md compliance check |
 | `spec-reviewer` | `*_spec.md`, `task/{ticket-number}/design-draft.md` | Specification/design quality review and CONSTITUTION.md compliance check |
+| `readiness-reviewer` | `task/{ticket-number}/tasks.md` | Checks that the tasks can be implemented without making design decisions |
+| `impl-reviewer` | Implementation code and the change list against the spec and the plan | Reports spec discrepancies and changes outside the plan (read-only) |
 
 ### Importance of CONSTITUTION.md Compliance Check
 
@@ -509,6 +533,9 @@ spec-reviewer review (Required)
 |:--|:--|
 | `/generate-prd` | `prd-reviewer` (auto-executed after PRD generation) |
 | `/generate-spec` | `spec-reviewer` (auto-executed after spec generation and after design generation) |
+| `/task-breakdown` | `readiness-reviewer` (auto-executed after `tasks.md` is saved) |
+| `/check-spec` | `impl-reviewer` (compares the implementation with the spec and the plan) |
+| `/implement` | `implementer` (implements in a new context after a human has approved the design draft) |
 
 **Note**: Review agents are automatically called within generation commands. For manual review, call the respective review agent directly.
 

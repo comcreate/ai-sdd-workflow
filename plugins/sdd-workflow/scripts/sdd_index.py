@@ -205,11 +205,14 @@ def file_hash(abs_path: str) -> str:
 
 # --- body extraction ------------------------------------------------------
 
-REQ_ID_RE = re.compile(r"\b([A-Z]{2,3}[-_]\d{3}(?:_\d{2})*)\b")
+# A requirement ID (`FR_001`, `FR_001_01`) or a specification ID derived from it (`SPEC_FR_001`,
+# `SPEC_FR_001_A` when one requirement's specification is split). The legacy hyphenated form (`FR-001`) is still read.
+_ID_PAT = r"(?:SPEC_)?[A-Z]{2,3}[-_]\d{3}(?:_\d{2})*(?:_[A-Z])?"
+REQ_ID_RE = re.compile(r"\b(" + _ID_PAT + r")\b")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 FENCE_RE = re.compile(r"^```([A-Za-z0-9_+-]*)\s*$")
 DATA_MODEL_LANGS = {"json", "ts", "tsx", "typescript", "yaml", "yml", "sql", "python", "py"}
-TABLE_ROW_ID_RE = re.compile(r"^\|\s*\**\s*([A-Z]{2,3}[-_]\d{3}(?:_\d{2})*)\s*\**\s*\|")
+TABLE_ROW_ID_RE = re.compile(r"^\|\s*\**\s*(" + _ID_PAT + r")\s*\**\s*\|")
 DEFINE_HINT_RE = re.compile(r"\bid\s*[:=]", re.IGNORECASE)
 HTTP_RE = re.compile(r"\b(GET|POST|PUT|DELETE|PATCH)\s+(/\S+)")
 
@@ -305,6 +308,14 @@ def extract_sections_and_scan(body: str) -> Dict[str, List[Dict[str, Any]]]:
 
         _collect_req_ids(line, section, idx, req_ids)
         _collect_api(line, section, api_sigs)
+
+    # A document that defines SPEC_ IDs is a new-format spec: it maps requirements, it does not define
+    # them, so every requirement ID in it is a reference (also a "Requirement only" row with no SPEC_ ID).
+    # A legacy spec (its own FR-001 table, no SPEC_ ID) keeps its definitions.
+    if any(r["kind"] == "def" and r["req_id"].startswith("SPEC_") for r in req_ids.values()):
+        for r in req_ids.values():
+            if not r["req_id"].startswith("SPEC_"):
+                r["kind"] = "ref"
 
     return {
         "req_ids": list(req_ids.values()),
@@ -407,8 +418,11 @@ def _collect_req_ids(line: str, section: str, line_no: int,
             or bool(TABLE_ROW_ID_RE.match(line.strip()))
             or bool(DEFINE_HINT_RE.search(line))
     )
+    # A line that carries a SPEC_ ID defines the specification, not the requirement it points to
+    # (`| FR_001 | ... | SPEC_FR_001 |`, `### SPEC_FR_001 (requirement: FR_001)`).
+    has_spec = any(m.startswith("SPEC_") for m in matches)
     for rid in matches:
-        kind = "def" if is_def_ctx else "ref"
+        kind = "def" if is_def_ctx and (rid.startswith("SPEC_") or not has_spec) else "ref"
         existing = acc.get(rid)
         if existing is None:
             acc[rid] = {"req_id": rid, "kind": kind, "section": section, "line": line_no}

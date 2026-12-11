@@ -24,10 +24,10 @@ makes the migration mechanical when the user chooses to do it.
 
 **Read the following prerequisite references before execution:**
 
-- `references/prerequisites_plugin_update.md` - Check for plugin updates
-- `references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Architecture Decision Record, § File Naming Convention, § Knowledge Asset Persistence Management
-- `references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
-- `references/front_matter_reference.md` - Front matter schema (the `type: "adr"` table is the authority for the
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Architecture Decision Record, § File Naming Convention, § Knowledge Asset Persistence Management
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_reference.md` - Front matter schema (the `type: "adr"` table is the authority for the
   file-level fields written in step 4)
 - `references/reference_detection_schema.md` - Schema of the reference-detection script's JSON output
 
@@ -135,7 +135,7 @@ Mirror the feature's path under `specification/` (a design doc at `{parent}/{fea
   reorder or remove an existing entry
 - When the file does not exist yet, create it as: the `adr` front matter block, then a
   `# {feature-name} Decision Log` title, then the entries. Set the fields defined for `type: "adr"` in
-  `references/front_matter_reference.md` (`id`, `type`, `title`, `status` — always `"approved"`, since a
+  `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_reference.md` (`id`, `type`, `title`, `status` — always `"approved"`, since a
   decision is recorded after the fact — `created`, `updated`, `sdd-phase`, `sdd-version`, `depends-on`, and
   `ticket` when the design doc records one)
 - Leave the front matter `supersedes` / `superseded-by` fields out: they retire a decision-log **file** as a

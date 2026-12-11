@@ -44,7 +44,20 @@ This plugin solves this problem by providing a specification-centered developmen
 
 ## Installation
 
-### Method 1: Install from Marketplace (Recommended)
+### Codex
+
+Use Codex CLI on macOS or Linux with Python 3.9 or later. Add the public marketplace and install the plugin.
+
+```sh
+codex plugin marketplace add comcreate/ai-sdd-workflow
+codex plugin add sdd-workflow@ai-sdd-workflow-codex
+```
+
+In your target project, ask Codex to run the `sdd-workflow:sdd-init` skill. Open `/hooks` in Codex to review and trust the plugin hooks for session synchronization, prompt checks, and validation of `apply_patch` edits.
+
+### Claude Code
+
+#### Method 1: Install from Marketplace (Recommended)
 
 Run the following in Claude Code:
 
@@ -55,15 +68,14 @@ Run the following in Claude Code:
 Then install the plugin:
 
 ```
-/plugin install sdd-workflow@comcreate/ai-sdd-workflow
+/plugin install sdd-workflow@ai-sdd-workflow
 ```
 
-The marketplace repository ([comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow)) holds
-the catalog and the release archives. Each release attaches the plugin as `sdd-workflow-{VERSION}.zip` to its
-[GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases). The catalog points at that zip and
-pins its SHA-256.
+The catalog in [comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow) points to
+`plugins/sdd-workflow/` in the same repository. Each [GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases)
+also carries the ZIP and its SHA-256 checksum.
 
-### Method 2: Load from a Release Archive
+#### Method 2: Load from a Release Archive
 
 Download the release zip (replace `{VERSION}` with the version you want, such as `5.3.1`), extract it, and load the
 extracted `sdd-workflow` directory with `--plugin-dir`:
@@ -78,7 +90,7 @@ Each release also has `sdd-workflow-{VERSION}.zip.sha256`, which you can compare
 
 `--plugin-dir` loads the plugin for that session only. Use Method 1 for a persistent install.
 
-### Verification
+#### Verification
 
 Run the `/plugin` command in Claude Code and verify that `sdd-workflow` is displayed.
 
@@ -131,12 +143,15 @@ customized to your project instead of copied from a generic template.
 
 | Agent                     | Description                                                                                                      |
 |:--------------------------|:-----------------------------------------------------------------------------------------------------------------|
-| `prd-reviewer`            | Reviews PRD quality and CONSTITUTION.md compliance. Generates fix proposals for violations                       |
+| `prd-reviewer`            | Reviews PRD quality and CONSTITUTION.md compliance, sentence boundary (PRD vs. spec/design) and requirement classification. Generates fix proposals |
 | `spec-reviewer`           | Reviews spec / design-draft quality, CONSTITUTION.md compliance, and spec ↔ adr decision consistency. Generates fix proposals for violations |
 | `requirement-analyzer`    | SysML requirements diagram-based analysis, requirement tracking and verification                                 |
 | `clarification-assistant` | Specification clarification support. Analyzes requirements across 9 categories and outputs integration proposals |
+| `readiness-reviewer`      | Read-only review of a `tasks.md` before implementation: can the implementer start from it and the documents it references without making a design decision? Reports unresolved choices, vague completion criteria, contradictory references, dependency order, and coverage of the design. Started by `/task-breakdown` in a fresh context |
+| `implementer`             | Implements `tasks.md` in 5 TDD phases in a fresh context, from the approved design draft, `tasks.md`, the documents they reference and the code only. Confirms the design draft is approved first, never edits a spec body, and stops and reports where a decision is needed (it cannot ask you). Started by `/implement` |
+| `impl-reviewer`           | Read-only check of an implementation against its specs and its approved plan: spec ↔ implementation discrepancies, literal value drift, `impl-status` classification, and changes that are not in tasks.md or the design draft (reports "could not be confirmed" instead of treating it as within scope). Started by `/check-spec` in a fresh context |
 | `front-matter-reviewer`   | Validates YAML front matter in AI-SDD documents. Checks field formats, dependency direction, ADR file-level supersede pointers, and id uniqueness |
-| `cross-prd-reviewer`      | Reviews consistency across multiple PRDs: category boundaries, terminology, style, and principle coverage        |
+| `cross-prd-reviewer`      | Reviews consistency across multiple PRDs: category boundaries, terminology, style, principle coverage, granularity, and coupling |
 
 ### Skills (User-Invocable)
 
@@ -263,6 +278,15 @@ rather than mixing another ticket's design into the check:
 So `--ticket` is only strictly needed for the last row. Adding `depends-on: ["spec-{feature}"]` to each
 draft's front matter avoids it too.
 
+`/check-spec` itself only collects the inputs and assembles the report. The comparison is made by the read-only
+`impl-reviewer` agent, started as a new subagent each time, which sees the spec, the code, the change list and the diff but
+not the implementation conversation. A script (`collect-changes.py`) writes the files changed since the start commit
+recorded in the implementation log into `.sdd/.cache/check-spec/` and re-checks them right before the review; when that
+check fails, or the start commit or the plan (tasks.md / design draft) cannot be found, the report says **could not be
+confirmed** and never treats the change as within the plan (`--ci` then ends with an error). With no ticket and no
+implementation log at all (nothing is under way, as after `/task-cleanup`), the plan check is reported as **not
+applicable** and `--ci` does not fail for it.
+
 `--full` additionally invokes the `spec-reviewer` agent for a **document-level** review: PRD ↔ spec
 traceability, spec ↔ adr decision consistency (the current — latest, non-superseded — decisions agree with
 the spec, the spec does not rely on a superseded decision, and spec-driving decisions are recorded at all),
@@ -276,6 +300,11 @@ a `Supersedes` item — never by editing an existing entry.
 ```
 /task-breakdown task-management TICKET-123
 ```
+
+After saving `tasks.md`, the skill starts the read-only `readiness-reviewer` agent as a new subagent. It passes only
+the paths of `tasks.md` and the design draft, and the reviewer judges whether an implementer could start from them without
+making a design decision. Interactive runs show the findings and apply only the fixes you adopt; `--ci` applies none and
+lists them as "not applied (CI)", and ends with an error when no subagent can be started.
 
 #### Task Cleanup
 
@@ -309,6 +338,15 @@ Scans specifications across 9 categories and generates up to 5 clarification que
 
 Executes implementation in 5 phases (Setup→Tests→Core→Integration→Polish) and auto-marks progress in tasks.md.
 
+`/implement` itself only checks the prerequisites and that the design draft's `status` is `approved` (a human approves it:
+when it is `draft` or `review`, `/implement` asks you whether to approve it now, and only your answer sets `approved`;
+if you decline, it stops without changing anything; under `--ci` it ends with an error without asking; in any other case
+it stops, with an error under `--ci`), records the start commit in the implementation log, starts the
+`implementer` agent as a new subagent, and relays its stop points to you. The agent works in a fresh context, from the design
+draft, `tasks.md`, the documents they reference and the code only; it cannot ask you anything, so at an ambiguous spec, a
+code/spec difference the plan does not cover, or a test that keeps failing it stops and reports. Your answer is written to the
+implementation log ("Stop Points and Decisions") and a new `implementer` resumes with `--continue`.
+
 #### Quality Checklist Generation
 
 ```
@@ -326,6 +364,9 @@ Auto-generates 9-category quality checklists from specifications and design docu
 ```
 
 Automatically executes verification commands (tests, linters, security scans) and records results in the checklist.
+The skill runs in a **forked context** that does not hold the conversation of whoever implemented the work, so a pass
+comes from the tool results and the documents, never from "I already ran the tests". If a forked context cannot be
+created, the verification is not run (an error under `--ci`) instead of being done in the current conversation. A missing required argument is an error too: a forked skill cannot ask you.
 
 #### Project Constitution Management
 
@@ -336,7 +377,9 @@ Automatically executes verification commands (tests, linters, security scans) an
 ```
 
 Defines and manages non-negotiable project principles. Use `/constitution init` to create the constitution file
-initially.
+initially. `/constitution validate` runs the new `constitution-validate` skill in a **forked context** that does not hold
+the current conversation, and relays its report; it never validates inline. The same fork applies to the
+`doc-consistency-checker` skill that the hooks suggest after document updates.
 
 ### Complete Workflow Example
 
@@ -717,8 +760,10 @@ files.
 | Everything else                                                         | Not pre-approved                                                            | Claude Code asks you to confirm |
 
 "Everything else" covers writes outside the paths above, arbitrary shell commands, the delete commands `git rm` / `rm`,
-and any test or linter invoked directly. `/implement` and `/task-cleanup` pre-approve **no** `Bash` at all, so you are
-asked before each command they run — including `/task-cleanup`'s `git ls-files` and its `git rm` / `rm` deletions.
+and any test or linter invoked directly. `/task-cleanup` pre-approves **no** `Bash` at all, so you are asked before each command it runs — including its
+`git ls-files` and its `git rm` / `rm` deletions. `/implement` pre-approves only the two read-only commands
+`git rev-parse` and `git status` (to record the start commit and the changes already uncommitted); the commands the
+`implementer` agent runs for tests and linters are not pre-approved by the skill.
 Before any of those deletions, `/task-cleanup` checks that the target is a single ticket directory strictly under the
 task root and shows the resolved path in the confirmation.
 
@@ -840,7 +885,7 @@ Add the following to your project's `.mcp.json`:
 | Skill             | Enhancement with Serena                                                                       |
 |:------------------|:----------------------------------------------------------------------------------------------|
 | `/generate-spec`  | References existing code API/type definitions for consistent specification generation         |
-| `/check-spec`     | Provides high-precision API implementation and signature verification via symbol-based search |
+| `/check-spec`     | Provides high-precision API implementation and signature verification via symbol-based search (read-only lookups by the `impl-reviewer` agent; the Serena server must be named `serena`) |
 | `/task-breakdown` | Analyzes change impact scope for accurate task dependency mapping                             |
 
 ### Without Serena
@@ -978,12 +1023,12 @@ sdd-workflow/
 │   ├── requirement-analyzer.md    # Requirement analysis agent
 │   ├── clarification-assistant.md # Specification clarification assistant
 │   ├── front-matter-reviewer.md   # YAML front matter validation agent
+│   ├── implementer.md             # Implementation agent (fresh context, started by implement)
+│   ├── impl-reviewer.md           # Implementation review agent (read-only, started by check-spec)
+│   ├── readiness-reviewer.md      # Task readiness review agent (read-only, started by task-breakdown)
 │   └── cross-prd-reviewer.md      # Cross-PRD consistency review agent
 ├── shared/                        # Support files shared by skills and agents
 │   ├── references/                # Centralized reference documentation
-│   │   ├── mermaid_notation_rules.md          # Mermaid syntax guide
-│   │   ├── usecase_diagram_guide.md           # Use case diagram guide
-│   │   ├── requirements_diagram_components.md # SysML requirements diagram
 │   │   ├── document_dependencies.md           # Document dependency chain
 │   │   ├── front_matter_*.md                  # YAML front matter references
 │   │   └── prerequisites_*.md                 # Prerequisite references
@@ -992,11 +1037,13 @@ sdd-workflow/
 ├── skills/
 │   ├── sdd-init/                  # AI-SDD workflow initialization
 │   ├── constitution/              # Project constitution management
+│   ├── constitution-validate/     # Constitution compliance check (forked context; called by /constitution validate)
 │   ├── generate-spec/             # Specification/design document generation
 │   ├── generate-prd/              # PRD generation
 │   ├── check-spec/                # Consistency check
 │   ├── task-breakdown/            # Task breakdown
-│   ├── implement/                 # TDD-based implementation execution
+│   ├── implement/                 # TDD-based implementation (caller: approval check, start record, relays stop points)
+│   ├── implement-execution/       # TDD procedure for implementer (loaded by the agent)
 │   ├── clarify/                   # Specification clarification
 │   ├── task-cleanup/              # Task cleanup
 │   ├── render-adr-review/         # ADR-axis review HTML rendering
@@ -1013,6 +1060,8 @@ sdd-workflow/
 │   ├── vibe-detector/             # Vibe Coding detection skill
 │   ├── doc-consistency-checker/   # Document consistency checker
 │   ├── spec-review/               # Review criteria for spec-reviewer (loaded by the agent)
+│   ├── impl-review/               # Review criteria for impl-reviewer (loaded by the agent)
+│   ├── readiness-review/          # Review criteria for readiness-reviewer (loaded by the agent)
 │   ├── prd-review/                # Review criteria for prd-reviewer (loaded by the agent)
 │   ├── requirement-analysis/      # Procedures for requirement-analyzer (loaded by the agent)
 │   ├── clarification-analysis/    # Procedures for clarification-assistant (loaded by the agent)
@@ -1021,7 +1070,7 @@ sdd-workflow/
 │   # Each skill contains:
 │   # ├── SKILL.md                 # Skill definition
 │   # ├── templates/{en,ja}/       # Language-specific templates
-│   # ├── references/              # Symlinks to shared references
+│   # ├── references/              # Skill-specific references (shared ones are read from shared/ directly)
 │   # └── examples/                # Usage examples (optional)
 ├── hooks/
 │   └── hooks.json                 # Hooks configuration

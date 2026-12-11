@@ -13,8 +13,8 @@
 {design_draft_path} - "Refactoring Plan" section
 
 **Reverse-Engineered Analysis (Case B only) — what persists:**
-- Carried into {spec_path}: {Public API | Internal Interfaces | Data Model | Behavior and Data Flow |
-  Architecture Pattern — list the sections actually written}
+- Carried into {spec_path}: {Observed Behavior | Operations | Data Items | Behavior and Data Flow —
+  list the sections actually written}
 - Discarded with the draft, by design: component inventory, directory layout, per-component dependencies,
   internal call sequence, key algorithms, state management internals, test coverage figures. They are
   re-derivable from the code; re-run `/plan-refactor` when they are needed again

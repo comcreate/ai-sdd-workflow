@@ -12,21 +12,45 @@ priority: "medium"
 risk: "medium"
 ---
 
-# PRD (Product Requirements Document) Template
+# Requirement (PRD and Requirements Definition) Template
 
-This document is a template for creating PRD (Product Requirements Document) under `${SDD_REQUIREMENT_PATH}/`.
+This document is a template for creating a Requirement under `${SDD_REQUIREMENT_PATH}/`.
+A Requirement **serves as both the PRD (product requirements document) and the requirements definition**. It holds
+the user requirements (UR) and every requirement derived from them (functional, non-functional, interface, and
+design constraints) in this one document. Do not copy requirement definitions into the Specification (no double bookkeeping).
 The filename should be `{feature-name}.md`.
 
 > **Note**: This template is a fallback for the plugin.
 > When using in a project, customize it according to your project structure and
 > save it as `${SDD_ROOT}/PRD_TEMPLATE.md`.
 
+## ID System
+
+| Prefix | Name | Level | Content |
+|--------|------|-------|---------|
+| `UR_xxx` | User requirement | User need | What the user wants to achieve (the user's point of view) |
+| `FR_xxx` | Functional requirement | Requirement | A function the system provides |
+| `NFR_xxx` | Non-functional requirement | Requirement | Quality (performance, security, reliability, ...) with a measurable target |
+| `IR_xxx` | Interface requirement | Requirement | A requirement on the contact points with other systems and users |
+| `DC_xxx` | Design constraint | Requirement | A constraint that must be respected (technology-selection constraints go here) |
+
+Derive requirements (FR / NFR / IR / DC) from user requirements (UR) with `derives`. One UR may yield several requirements.
+
+```
+UR_001 ──derives──> FR_001
+       ──derives──> FR_002
+       ──derives──> NFR_001
+```
+
+A requirement ID is the starting point of traceability to the Specification (e.g. `SPEC_FR_001`) and the Design.
+Always use the `FR_001` form (underscore) and never `FR-001`.
+
 ## Difference from the Downstream Documents
 
 | Document                               | SDD Phase              | Role and Focus                                                                            | Abstraction           | Persistence                                  |
 |----------------------------------------|------------------------|-------------------------------------------------------------------------------------------|-----------------------|----------------------------------------------|
-| `requirement/*.md` (this file)         | **Specify**            | **"What to build" "Why to build"** - Defines business requirements. No technical details  | Highest (Abstract)    | **Persistent**                               |
-| `specification/{feature-name}_spec.md` | **Specify**            | **"What to build"** - Defines abstract structure and behavior. No technical details       | High (Abstract)       | **Persistent**                               |
+| `requirement/*.md` (this file)         | **Specify**            | **"What is needed" "Why"** - Defines user requirements (UR) and the requirements derived from them (FR / NFR / IR / DC). No technical details| Highest (Abstract)    | **Persistent**                               |
+| `specification/{feature-name}_spec.md` | **Specify**            | **"How it behaves" "What to build"** - Defines observable behavior per requirement ID. No "how to build it"| High (Abstract)       | **Persistent**                               |
 | `task/{ticket-number}/design-draft.md` | **Plan (Design)**      | **"How to implement"** - Concrete technical plan for one ticket                           | Medium-Low (Concrete) | **Temporary** - deleted after implementation |
 | `adr/{feature-name}.md`                | **Implement & Review** | **"Why it was decided this way"** - Decisions, rationale, and rejected alternatives       | Medium                | **Persistent** (append-only)                 |
 
@@ -38,39 +62,43 @@ The filename should be `{feature-name}.md`.
 
 Briefly describe the purpose and scope of this document.
 
+## Background and Purpose `<MUST>`
+
+State why this feature is needed (whose problem it solves) and the outcome it should achieve. Child PRDs keep this section too.
+If the background is the same as the parent PRD's, say "inherits the background of the parent PRD (`index.md`)" and add one or two sentences on this feature's own purpose.
+
+## Current Problems `<RECOMMENDED>`
+
+Describe how things are now and what hurts. Add numbers or observed facts when you have them.
+
+## Success Metrics `<RECOMMENDED>`
+
+State the measures by which this feature counts as a success, in measurable form (e.g. steps to finish drop from 5 to 2).
+The pass/fail of each requirement goes in its "Acceptance condition"; put only feature-level outcome metrics here.
+
+## Stakeholders and Personas `<OPTIONAL>`
+
+| Kind | Name | Interest / expectation |
+|------|------|------------------------|
+| User | {persona} | {what they want to achieve} |
+| Stakeholder | {role} | {interest} |
+
+## Release Scope `<OPTIONAL>`
+
+State what the first release includes and what follows later. The rationale for priorities goes in 4.6.
+
 ---
 
-# 1. How to Read Requirements Diagrams `<RECOMMENDED>`
+# 1. How to Read Requirements Diagrams `<OPTIONAL>`
 
-## 1.1. Requirement Types
+Omit this section when the readers are familiar with SysML requirements diagrams.
 
-- **requirement**: General requirement
-- **functionalRequirement**: Functional requirement
-- **performanceRequirement**: Performance requirement (used for non-functional requirements `NFR_xxx`)
-- **interfaceRequirement**: Interface requirement
-- **designConstraint**: Design constraint
-
-## 1.2. Risk Levels
-
-- **High**: High risk (Business critical, difficult to implement)
-- **Medium**: Medium risk (Important but alternatives exist)
-- **Low**: Low risk (Nice to have)
-
-## 1.3. Verification Methods
-
-- **Analysis**: Verification by analysis
-- **Test**: Verification by testing
-- **Demonstration**: Verification by demonstration
-- **Inspection**: Verification by inspection (review)
-
-## 1.4. Relationship Types
-
-- **contains**: Containment relationship (parent requirement contains child requirements)
-- **derives**: Derivation relationship (requirement derives another requirement)
-- **satisfies**: Satisfaction relationship (element satisfies requirement)
-- **verifies**: Verification relationship (test case verifies requirement)
-- **refines**: Refinement relationship (defines requirement in more detail)
-- **traces**: Trace relationship (traceability between requirements)
+| Kind | Values | Meaning |
+|------|--------|---------|
+| Requirement type | `requirement` / `functionalRequirement` / `performanceRequirement` / `interfaceRequirement` / `designConstraint` | General / functional (`FR_xxx`) / non-functional (`NFR_xxx`) / interface (`IR_xxx`) / design constraint (`DC_xxx`) |
+| Risk | `high` / `medium` / `low` | Business critical or hard to implement / important but replaceable / nice to have |
+| Verification method | `analysis` / `test` / `demonstration` / `inspection` | Analysis / test / demonstration / inspection (review) |
+| Relationship | `contains` / `derives` / `satisfies` / `verifies` / `refines` / `traces` | Containment / derivation (UR → requirement) / satisfaction / verification / refinement / traceability |
 
 ---
 
@@ -245,11 +273,26 @@ requirementDiagram
 
 ---
 
-# 4. Detailed Requirements Description `<MUST>`
+# 4. Detailed Description of Requirements `<MUST>`
 
-## 4.1. Functional Requirements
+Every requirement (FR / NFR / IR / DC) has an **acceptance condition**: the pass/fail criterion that tells whether the
+requirement is satisfied. It is one to three lines. It is not the Specification's acceptance criteria (concrete
+behavior scenarios written as Given / When / Then); those belong to the specification for the requirement ID.
+
+## 4.1. User Requirements `<MUST>`
+
+Describe what users want to achieve, from the user's point of view. Functional requirements (FR) derive from these.
+When a child PRD's UR is the same as one in the parent PRD, state "inherits UR_00x of the parent PRD `index.md`" (do not omit the section).
+
+### UR_001: {User Requirement Name}
+
+{What the user wants to achieve}
+
+## 4.2. Functional Requirements
 
 ### FR_001: {Functional Requirement Name}
+
+**Derived from:** UR_001
 
 {Detailed description of the function}
 
@@ -258,15 +301,23 @@ requirementDiagram
 - FR_001_01: {Sub-function 1}
 - FR_001_02: {Sub-function 2}
 
+**Acceptance condition:** {Pass/fail criterion. e.g. a registered item appears in the list within 1 second}
+
 **Verification method:** Test
 
 ### FR_002: {Functional Requirement Name}
 
+**Derived from:** UR_001
+
 {Detailed description of the function}
+
+**Acceptance condition:** {Pass/fail criterion}
 
 **Verification method:** Test
 
-## 4.2. Non-Functional Requirements `<OPTIONAL>`
+## 4.3. Non-Functional Requirements `<MUST>`
+
+If no non-functional requirement applies, write "Not applicable" with the reason (do not omit the section).
 
 <!--
 Category: Performance / Security / Reliability / Scalability / Usability / Maintainability / Compatibility
@@ -276,29 +327,49 @@ See nfr_checklist.md (shared/references) for the levels and examples.
 
 ### NFR_001: {Non-Functional Requirement Name} (Category: {Performance, etc.})
 
+**Derived from:** UR_001
+
 {Detailed description and target values (with load/environment conditions and measurement method)}
+
+**Acceptance condition:** {Pass/fail criterion written with the target and measurement conditions}
 
 **Verification method:** Test
 
-## 4.3. Interface Requirements `<OPTIONAL>`
+## 4.4. Interface Requirements `<OPTIONAL>`
 
 ### IR_001: {Interface Requirement Name}
 
+**Derived from:** UR_001 (for a requirement not derived from a UR, write "None" and the reason)
+
 {Detailed description of interface requirement}
+
+**Acceptance condition:** {Pass/fail criterion}
 
 **Verification method:** Inspection
 
-## 4.4. Design Constraints `<OPTIONAL>`
+## 4.5. Design Constraints `<OPTIONAL>`
 
 ### DC_001: {Design Constraint Name}
 
-{Detailed description of design constraint}
+**Derived from:** UR_001 (for a requirement not derived from a UR, write "None" and the reason)
+
+{Detailed description of design constraint. Technology-selection constraints go here (rationale and alternatives go in the ADR)}
+
+**Acceptance condition:** {Criterion showing the constraint is respected}
 
 **Verification method:** Inspection
 
+## 4.6. Priority (MoSCoW) `<MUST>`
+
+Give each requirement a priority and its reason (the Specification carries neither). Assign one of Must / Should / Could / Won't. The front matter `priority` is the priority of the whole PRD and does not replace this table.
+
+| Requirement ID | Priority | Reason |
+|----------------|----------|--------|
+| FR_001 | Must | {reason} |
+
 ---
 
-# 5. Constraints `<OPTIONAL>`
+# 5. Constraints `<MUST>`
 
 ## 5.1. Technical Constraints
 
@@ -336,6 +407,26 @@ The following are out of scope for this PRD:
 
 ---
 
+# Additional Rules for Child PRDs (when a parent PRD exists) `<OPTIONAL>`
+
+> A child PRD with a parent must follow the rules in this section. For a PRD without a parent, do not output this section.
+
+A child PRD placed under a category's `index.md` (the parent PRD) keeps all the required sections above (Background and Purpose / User Requirements / Functional Requirements / Non-Functional Requirements / Constraints / Priority).
+Content identical to the parent may be written as one line, "inherits UR_00x of the parent PRD"; the section itself is still present.
+
+1. **Draw the link to the parent in the requirements diagram**: show the parent's UR / NFR / DC as external reference nodes, and draw `FR - derives -> UR` and `constraint - traces -> requirement`. Do not leave it to prose only.
+2. **Child IDs derive from the parent's ID; references carry the file name**: a child PRD's ID is the ID of the parent requirement it refines plus `_NN` (a two-digit serial unique under the same parent), for example `FR_006_01` for parent `FR_006`. A sub-requirement adds another `_NN` (`FR_006_01_01`). A child requirement keeps its own type (UR / FR / NFR / IR / DC). When the parent has no corresponding requirement of the same type, borrow the number of the parent requirement it refines (for example, a non-functional requirement refining parent `FR_006` is `NFR_006_01`). Keep the serial unique within the same prefix, and always state in the parent-child mapping table which parent requirement it refines. A reference across files always pairs the file name and ID, as in `index.md#FR_006`.
+3. **Add a parent-child mapping table**: map each child requirement to the parent requirement it corresponds to.
+
+| Child PRD requirement | Parent PRD requirement | Relation |
+|-----------------------|------------------------|----------|
+| FR_006_01 | `index.md#FR_006` | derives |
+
+4. **Direction of inclusion**: in use case diagrams, the `<<include>>` arrow points from the base use case to the included use case.
+5. **No technical detail**: do not write command flags, environment variables, model names, script languages, or file name patterns in a PRD; put them in the spec.
+
+---
+
 # Section Requirement Legend
 
 | Marker          | Meaning     | Description                  |
@@ -350,10 +441,11 @@ The following are out of scope for this PRD:
 
 ## What to Include
 
-- ✅ Overview and purpose
+- ✅ Overview, purpose, current problems and success metrics
 - ✅ Use case diagrams (overview and detailed)
 - ✅ SysML requirements diagrams (requirementDiagram syntax)
-- ✅ Detailed requirements descriptions (functional, performance, interface requirements, design constraints)
+- ✅ Detailed descriptions of user requirements (UR) and requirements (functional, non-functional, interface, design constraints), with an acceptance condition per requirement
+- ✅ The ID system and derivation from UR to requirements
 - ✅ Requirement relationships (contains, derives, satisfies, verifies, refines, traces)
 - ✅ Constraints and assumptions
 - ✅ Explicit out of scope
@@ -366,13 +458,14 @@ The following are out of scope for this PRD:
 - ❌ Technology stack selection
 - ❌ API definitions and type definitions
 - ❌ Database schema
+- ❌ Command flags, environment variables, model names, script languages, file name patterns
 
 ## Downstream Propagation Checklist for New Requirement IDs
 
 When adding or renaming requirement IDs (FR/PR/IR/DC, etc.), ensure all of the following:
 
 - [ ] IDs within the PRD remain in ascending order (`XX_001`, `XX_002`, ...)
-- [ ] Added corresponding rows to the traceability table in the spec
+- [ ] Added corresponding rows to the traceability table in the spec (requirement ID to specification ID; the specification ID is `SPEC_` + the requirement ID)
 - [ ] Added corresponding rows to the traceability table in the design
 - [ ] IDs follow the naming convention defined by the project (e.g., `FR_001`)
 - [ ] Ran the requirement-analyzer agent to verify consistency
@@ -392,4 +485,4 @@ When customizing this template for your project, update the following:
 
 ---
 
-**This PRD serves as the source of truth for business requirements that AI agents reference during the Specify phase.**
+**This Requirement serves as the source of truth for user requirements and requirements that AI agents reference during the Specify phase.**

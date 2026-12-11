@@ -5,9 +5,13 @@ Detects potential document update omissions after a file edit:
 - .sdd spec/PRD edited: reminds to check PRD <-> spec <-> adr consistency
 - .sdd adr/ edited: reminds that decision logs are append-only and must stay
   consistent with the spec
-- source file edited with a matching spec: reminds to keep the spec in sync.
-  The sync target is the spec, not a design doc: new design docs are temporary
-  drafts under task/{ticket-number}/ and are deleted after implementation.
+- source file edited with a matching spec: prompts a check that the
+  implementation and the spec still agree (``/check-spec`` verifies it). The
+  spec is the comparison target, not a design doc: new design docs are
+  temporary drafts under task/{ticket-number}/ and are deleted after
+  implementation. The reminder only prompts the check; what to do about a
+  difference (fix the code, or change the spec through the drafting side) is
+  decided by a human.
 - source file edited where only a v4.x persisted specification/{stem}_design.md
   matches: reminds to migrate that file's decisions into adr/ (a separate
   message, since the design doc is not a spec sync target).
@@ -27,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hook_common import (  # noqa: E402
+    codex_patch_paths,
     SOURCE_EXTENSIONS,
     SddPaths,
     emit_additional_context as _emit_json,
@@ -34,6 +39,7 @@ from hook_common import (  # noqa: E402
     load_sdd_paths,
     read_stdin_json,
     relative_to_project,
+    resolve_project_root,
 )
 from doc_walker import find_spec_or_legacy_design_doc  # noqa: E402
 from fm_parser import parse_front_matter, split_front_matter  # noqa: E402
@@ -276,8 +282,11 @@ def _process_source_file(rel: Path, rel_path: str, project_root: str,
             "PostToolUse",
             f"[AI-SDD] '{rel_path}' was updated and a matching specification "
             f"'{spec_rel}' exists. If the public API, data model, or behavior "
-            "changed, update the specification to keep it as the source of "
-            "truth (/check-spec verifies spec <-> implementation consistency).",
+            "changed, the specification may be out of date and must be updated "
+            "to stay the source of truth. Do not edit it while running "
+            "/implement (the implementer reports the difference to the person "
+            "instead); otherwise update it or propose the update "
+            "(/check-spec verifies spec <-> implementation consistency).",
         )
         return
 
@@ -319,11 +328,18 @@ def _process_single_file(rel_path: str, project_root: str,
 
 def main() -> None:
     payload = read_stdin_json()
-    file_paths = _extract_file_paths(payload)
+    cwd = get_project_root(payload)
+    if payload.get("tool_name") == "apply_patch":
+        project_root = resolve_project_root(cwd=cwd)
+        if not (Path(project_root) / ".sdd-config.json").is_file():
+            return
+        file_paths = codex_patch_paths(payload, include_removed=True)
+    else:
+        project_root = cwd
+        file_paths = _extract_file_paths(payload)
     if not file_paths:
         return
 
-    project_root = get_project_root(payload)
     paths = load_sdd_paths(project_root)
 
     for file_path in file_paths:

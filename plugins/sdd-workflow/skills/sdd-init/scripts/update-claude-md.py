@@ -9,6 +9,7 @@ Uses only the Python standard library (pathlib / json / re) so it runs
 cross-platform without external tools (sed / jq / grep / awk).
 """
 
+import argparse
 import json
 import os
 import re
@@ -97,10 +98,14 @@ def replace_section(claude_md: str, new_content: str) -> str:
     return "\n".join(out_lines) + "\n"
 
 
-def main() -> None:
+def main(*, codex: bool = False) -> None:
     """Main execution"""
-    project_root = get_project_root()
-    plugin_root = get_plugin_root()
+    if codex:
+        project_root = Path(resolve_project_root(cwd=os.getcwd()))
+        plugin_root = Path(__file__).resolve().parents[3]
+    else:
+        project_root = get_project_root()
+        plugin_root = get_plugin_root()
     sdd_lang, sdd_root = resolve_lang_and_root(project_root)
 
     # 1. Get plugin version
@@ -119,9 +124,8 @@ def main() -> None:
         error_exit("Failed to read version from plugin.json")
 
     # 2. Load CLAUDE.md template and replace placeholders
-    claude_template = (
-        plugin_root / "skills" / "sdd-init" / "templates" / sdd_lang / "claude_md_template.md"
-    )
+    template_name = "agents_md_template.md" if codex else "claude_md_template.md"
+    claude_template = plugin_root / "skills" / "sdd-init" / "templates" / sdd_lang / template_name
     if not claude_template.is_file():
         error_exit(f"Template file not found at: {claude_template}")
 
@@ -133,12 +137,13 @@ def main() -> None:
     claude_content = claude_content.rstrip("\n")
 
     # 3. Update CLAUDE.md
-    claude_md_path = project_root / "CLAUDE.md"
+    instructions_name = "AGENTS.md" if codex else "CLAUDE.md"
+    claude_md_path = project_root / instructions_name
 
     if not claude_md_path.exists():
         # Case 1: Create new CLAUDE.md
         claude_md_path.write_text(claude_content + "\n", encoding="utf-8")
-        print(f"✓ Created CLAUDE.md with AI-SDD Instructions (v{plugin_version})")
+        print(f"✓ Created {instructions_name} with AI-SDD Instructions (v{plugin_version})")
     else:
         existing = claude_md_path.read_text(encoding="utf-8")
 
@@ -147,13 +152,15 @@ def main() -> None:
             claude_md_path.write_text(
                 existing + "\n" + claude_content + "\n", encoding="utf-8"
             )
-            print(f"✓ Appended AI-SDD Instructions section (v{plugin_version})")
+            print(f"✓ Appended AI-SDD Instructions section to {instructions_name} (v{plugin_version})")
         else:
             # Case 3: Update existing section
             current_version = extract_current_version(existing)
 
             current_mm = major_minor(current_version)
-            if not current_mm or current_mm != major_minor(plugin_version):
+            if not current_mm or current_mm != major_minor(plugin_version) or (
+                codex and claude_content not in existing
+            ):
                 updated = replace_section(existing, claude_content)
                 claude_md_path.write_text(updated, encoding="utf-8")
                 print(
@@ -170,4 +177,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--codex", action="store_true")
+    main(codex=parser.parse_args().codex)

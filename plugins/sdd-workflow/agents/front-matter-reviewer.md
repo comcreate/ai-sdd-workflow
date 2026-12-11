@@ -24,7 +24,7 @@ $ARGUMENTS
 Front matter validation report: issue list with severity (error / warning / info), recommendations, summary of checks
 performed. Usage example: `${CLAUDE_PLUGIN_ROOT}/shared/examples/front_matter_reviewer_usage.md`.
 
-## Fresh Context (EGM)
+## Fresh Context
 
 Start in a fresh context and judge only from the input above, the files you read, and the preloaded skill. If a fresh
 context cannot be established (no target paths, resumed on a previous run for the same targets, or no way to start a

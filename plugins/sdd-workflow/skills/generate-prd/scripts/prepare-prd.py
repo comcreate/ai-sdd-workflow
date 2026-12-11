@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 prepare-prd.py
-Prepare templates and references for /generate-prd skill
+Prepare templates for /generate-prd skill
 Reduces Claude's Read tool calls by pre-loading necessary files
 """
 
@@ -70,27 +70,11 @@ def prepare_templates(
         log("WARNING: No PRD template found")
 
 
-def copy_references(plugin_root: Path, output_dir: Path) -> None:
-    """Copy reference files"""
-    log("Copying reference files...")
-
-    skill_dir = plugin_root / "skills" / "generate-prd"
-    references_dir = skill_dir / "references"
-
-    if references_dir.exists():
-        output_references = output_dir / "references"
-        if output_references.exists():
-            shutil.rmtree(output_references)
-        shutil.copytree(references_dir, output_references)
-        log("Reference files copied")
-
-
 def export_env_vars(output_dir: Path) -> None:
     """Export metadata to CLAUDE_ENV_FILE"""
     wrote = rewrite_exports("GENERATE_PRD_", [
         f'export GENERATE_PRD_CACHE_DIR="{output_dir}"',
         f'export GENERATE_PRD_TEMPLATE="{output_dir / "prd_template.md"}"',
-        f'export GENERATE_PRD_REFERENCES="{output_dir / "references"}"',
     ])
     if wrote:
         log("Environment variables exported to CLAUDE_ENV_FILE")
@@ -112,9 +96,8 @@ def main() -> None:
         output_dir = project_root / sdd_root / ".cache" / "generate-prd"
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        # Prepare templates and references
+        # Prepare templates
         prepare_templates(project_root, plugin_root, sdd_root, sdd_lang, output_dir)
-        copy_references(plugin_root, output_dir)
 
         # Export environment variables
         export_env_vars(output_dir)

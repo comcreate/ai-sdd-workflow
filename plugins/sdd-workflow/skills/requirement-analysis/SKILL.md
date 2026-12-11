@@ -28,8 +28,8 @@ defaults (`SDD_ROOT`, `SDD_REQUIREMENT_PATH`, `SDD_SPECIFICATION_PATH`, `SDD_TAS
 Theory and notation references (read when needed):
 
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/sysml_requirements_theory.md`
-- `${CLAUDE_PLUGIN_ROOT}/shared/references/requirements_diagram_components.md`
-- `${CLAUDE_PLUGIN_ROOT}/shared/references/mermaid_notation_rules.md` (attribute values must be lowercase)
+- `${CLAUDE_PLUGIN_ROOT}/skills/generate-requirements-diagram/references/requirements_diagram_components.md`
+- `${CLAUDE_PLUGIN_ROOT}/skills/generate-requirements-diagram/references/mermaid_requirement_diagram.md` (attribute values must be lowercase)
 
 Exploration scope: Glob/Grep stay inside `${SDD_ROOT}`. Exception: `--trace` searches source code, excluding
 `node_modules`, `.git`, `dist`, `build`, `.next`, `.cache`, `vendor`, `__pycache__`.
@@ -85,7 +85,11 @@ Always run as part of `--analyze`, or alone via `--validate-ids`.
 1. **Resolve conventions**: use `id_conventions` regex patterns from `.sdd-config.json` if present (example:
    `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md`); otherwise infer the dominant pattern from
    existing IDs and report deviations. For refined IDs (e.g. `FR-AI-002'` refining `FR_AI_002`) verify the numeric
-   part matches the source requirement.
+   part matches the source requirement. A child PRD under a parent PRD derives its IDs from the parent requirement it
+   refines (`FR_006` → `FR_006_01`, sub-requirement `FR_006_01_01`): check that the number part names an existing parent requirement
+   (the child keeps its own type, so `NFR_006_01` may refine parent `FR_006`; the mapping table says which) and that
+   the serial is unique under the same prefix. Judge ascending order and gaps within the same parent prefix, not across
+   different parent numbers (`FR_002_01` followed by `FR_006_01` is not a gap).
 2. **Collect IDs** from the target (and related spec/design documents when validating refined IDs).
 3. **Validate**: naming convention; ascending numeric order within each document and section (report out-of-order
    sequences with a concrete move suggestion); numbering gaps (e.g. `001 → 003` with no `002`) unless a nearby comment

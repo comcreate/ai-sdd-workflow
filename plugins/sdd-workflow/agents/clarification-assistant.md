@@ -28,7 +28,7 @@ Clarification analysis: clarity score, category-by-category evaluation, prioriti
 integration proposals for answers. Usage example:
 `${CLAUDE_PLUGIN_ROOT}/shared/examples/clarification_assistant_usage.md`.
 
-## Fresh Context (EGM)
+## Fresh Context
 
 Start in a fresh context and judge only from the input above, the files you read, and the preloaded skill. If a fresh
 context cannot be established (neither a path nor requirements were supplied, resumed on a previous run for the same

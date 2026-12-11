@@ -28,57 +28,54 @@ risk: "medium"
 
 {INFERRED_PURPOSE}
 
-## Functional Requirements
+## Observed Behavior (Specification per Requirement ID)
 
-### Existing Implementation
+There is no Requirement (PRD) yet, so the requirement IDs below are **provisional**. When you write the PRD, move them
+into the Requirement as `FR_001`-style requirement IDs and map them to the specification IDs here (`SPEC_` + the
+requirement ID). Do not define requirements in this specification.
 
-The following requirements are extracted from the current codebase:
+| Provisional requirement ID | Observed content (summary) | Specification ID | Implementation | Status |
+|----------------------------|----------------------------|------------------|----------------|--------|
+| FR_001 | {Function observed in the implementation} | SPEC_FR_001 | `{file_path}:{line_number}` | ✅ Implemented |
+| FR_002 | {Another function} | SPEC_FR_002 | `{file_path}:{line_number}` | ✅ Implemented |
 
-- **FR-001**: {Requirement extracted from implementation}
-  - Implementation: `{file_path}:{line_number}`
-  - Status: ✅ Implemented
+### SPEC_FR_001: {Specification name}
 
-- **FR-002**: {Another requirement}
-  - Implementation: `{file_path}:{line_number}`
-  - Status: ✅ Implemented
+- Preconditions / postconditions: {as far as observable}
+- Behavior (normal case): {what happens for an input and what is returned}
+- Input conditions, errors, boundary values: {what can be read from the code}
+- Acceptance criteria: Given {precondition}, When {operation}, Then {observable result}
+
+### Non-Functional Specifications (as far as observable)
+
+Write non-functional characteristics as specifications per requirement ID too: only externally observable behavior
+and measurement conditions, never how it is achieved. Move the target values into the Requirement's NFRs when you
+write the PRD.
+
+### SPEC_NFR_001: {Specification name} (provisional requirement ID: NFR_001)
+
+| Field | Content |
+|-------|---------|
+| Observable behavior | {Current performance, reliability, etc. that can be observed} |
+| Measurement conditions | {Load, data volume, environment; "not measured" when unknown} |
 
 ### Known Gaps or Inconsistencies
 
 - **Gap-001**: {Describe any missing functionality or inconsistencies}
 - **Gap-002**: ...
 
-## Non-Functional Requirements
+## Operations (Public Interface)
 
-### Performance
+| Operation | Provisional requirement ID | Input | Output | Errors |
+|-----------|----------------------------|-------|--------|--------|
+| {Public operation or endpoint extracted from code} | FR_001 | {Input items} | {Output items} | {Kinds of error} |
 
-{Current performance characteristics, if observable}
+For internal boundaries that other code depends on, list only the boundary and the contract it offers (input, output,
+errors) in the same table. Do not list the files or components behind the boundary.
 
-### Security
+## Data Items
 
-{Security measures currently in place}
-
-### Reliability
-
-{Error handling, fault tolerance observed in code}
-
-## Interface Specifications
-
-### Public API
-
-{List public functions, classes, endpoints extracted from code}
-
-### Internal Interfaces
-
-{Internal module boundaries other code depends on — each boundary and the contract it offers, not the files
-or components sitting behind it}
-
-## Dependencies
-
-{External libraries, services, databases used}
-
-## Data Model
-
-{Database schema, data structures if applicable}
+{When applicable: language-independent logical data items (name, meaning, required, constraints). Do not write schemas or types}
 
 ## Behavior and Data Flow
 
@@ -98,18 +95,10 @@ sequenceDiagram
 
 {Prose description of the flow, when a diagram adds nothing}
 
-## Implementation Notes
-
-**Key Files:**
-- `{file_path}`: {Description}
-- `{file_path}`: {Description}
-
-**Architecture Pattern:**
-{Observed pattern, e.g., MVC, layered architecture}
-
-> The pattern name is the only structural fact this spec records. The component inventory, the directory
-> layout and the per-component dependencies belong to the ticket's design draft and are discarded with it —
-> see "Reverse-Engineered Analysis — What Persists and What Does Not" in the `plan-refactor` skill.
+> "How it is built" is not recorded in this specification: dependencies, the architecture pattern and key files belong
+> to the ticket's design draft and are discarded with it. Only a **decision** about the structure persists, appended to
+> `adr/{feature-name}.md` by `/task-cleanup`. Constraints to respect, such as an external service, go in the PRD as
+> design constraints (DC). See "Reverse-Engineered Analysis — What Persists and What Does Not" in the `plan-refactor` skill.
 
 ---
 

@@ -22,9 +22,9 @@ It does not read credentials or any other environment variable.
 
 | File                                          | Purpose                                  |
 |:----------------------------------------------|:-----------------------------------------|
-| `references/prerequisites_directory_paths.md` | Resolve `${SDD_*}` environment variables |
-| `references/prerequisites_principles.md`      | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Update Triggers) |
-| `references/prerequisites_plugin_update.md`   | Check plugin version compatibility       |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` | Resolve `${SDD_*}` environment variables |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md`      | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Update Triggers) |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md`   | Check plugin version compatibility       |
 
 **PRD writes are human-directed, not inferred**: This skill's PRD writes (Step 10) are authored directly from the
 `requirements` input the user provided — this is the intended, human-initiated path for creating/updating a PRD,
@@ -61,7 +61,7 @@ $ARGUMENTS
 | Argument       | Required | Description                               |
 |:---------------|:---------|:------------------------------------------|
 | `requirements` | Yes      | Business requirements text (for `--amend`, describe only the NEW requirements to add) |
-| `--ci`         | No       | CI mode: no questions, skips prd-reviewer |
+| `--ci`         | No       | CI mode: no questions; prd-reviewer still runs and its fixes are reported, not applied |
 | `--amend`      | No       | Amend mode: append the new requirements to an existing PRD instead of regenerating it. Requires an existing PRD (Step 3) |
 
 **Examples:**
@@ -80,32 +80,25 @@ Use `templates/${SDD_LANG:-en}/progress_checklist.md` to track progress.
 
 ### Step 1: Prerequisites
 
-**Phase 1: Python Script** - Execute `prepare-prd.py` to pre-load templates and references by running
+**Phase 1: Python Script** - Execute `prepare-prd.py` to pre-load the PRD template by running
 `python3 "${CLAUDE_PLUGIN_ROOT}/skills/generate-prd/scripts/prepare-prd.py"`.
 
 This script:
 1. Checks `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/PRD_TEMPLATE.md` (project template) first
 2. If not found, copies from `templates/${SDD_LANG}/` to cache
-3. Copies all reference files to cache
-4. Exports environment variables to `$CLAUDE_ENV_FILE`:
+3. Exports environment variables to `$CLAUDE_ENV_FILE`:
    - `GENERATE_PRD_TEMPLATE` - Path to cached PRD template
-   - `GENERATE_PRD_REFERENCES` - Path to cached references
    - `GENERATE_PRD_CACHE_DIR` - Path to cache directory
 
-**Phase 2: Read from Cache** - Use environment variables to access pre-loaded files:
-
-Read the following files from `$GENERATE_PRD_REFERENCES`:
+**Phase 2: Read References** - Read the following shared references directly:
 
 | File                                  | Purpose                                  |
 |:--------------------------------------|:-----------------------------------------|
-| `prerequisites_directory_paths.md`    | Resolve `${SDD_*}` environment variables |
-| `prerequisites_principles.md`         | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Update Triggers) |
-| `prerequisites_plugin_update.md`      | Check plugin version compatibility       |
-| `usecase_diagram_guide.md`            | Use case diagram notation                |
-| `mermaid_notation_rules.md`           | Mermaid syntax rules                     |
-| `requirements_diagram_components.md`  | SysML requirements diagram components    |
-| `front_matter_prd.md`                 | PRD front matter schema                  |
-| `id_conventions_config.md`            | PRD-level ID format resolution algorithm and defaults (Step 5) |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md`    | Resolve `${SDD_*}` environment variables |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md`         | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Update Triggers) |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md`      | Check plugin version compatibility       |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md`                 | PRD front matter schema                  |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md`            | PRD-level ID format resolution algorithm and defaults (Step 5) |
 
 **Load PRD template** from `$GENERATE_PRD_TEMPLATE`
 
@@ -132,7 +125,7 @@ Check if PRD already exists at `${CLAUDE_PROJECT_DIR}/${SDD_REQUIREMENT_PATH}/{f
 | Mode        | If PRD exists           | If PRD does not exist                                                            |
 |:------------|:------------------------|:----------------------------------------------------------------------------------|
 | Interactive | Ask user to confirm overwrite | Proceed to generate a new PRD                                              |
-| CI (`--ci`) | Auto-approve overwrite  | Proceed to generate a new PRD                                                     |
+| CI (`--ci`) | Overwrite only this PRD file (no one can answer in CI) | Proceed to generate a new PRD                                                     |
 | `--amend`   | Proceed to Step 3.5     | **Error**: `--amend` requires an existing PRD. Stop and tell the user to run `/generate-prd` without `--amend` first |
 
 ### Step 3.5: Load Existing PRD (`--amend` Only)
@@ -153,14 +146,15 @@ Skip this step unless `--amend` is specified.
 
 ### Step 4: Generate Use Case Diagram
 
-Generate a Mermaid flowchart representing actors, use cases, and system boundaries.
+Generate a Mermaid flowchart representing actors, use cases, and system boundaries. Read the notation from
+`${CLAUDE_PLUGIN_ROOT}/skills/generate-usecase-diagram/references/usecase_diagram_guide.md` and `${CLAUDE_PLUGIN_ROOT}/skills/generate-usecase-diagram/references/mermaid_flowchart.md`.
 
 **Requirements:**
 - Use `flowchart LR` format
 - Apply dark theme: `%%{init: {'theme': 'dark'}}%%`
 - Define actors with `((Actor))` notation
 - Define use cases within `subgraph` (system boundary)
-- Use consistent styling (see mermaid_notation_rules.md)
+- Use consistent styling (see `mermaid_flowchart.md` § Flowchart Styling)
 
 **Output sections:**
 - Use Case Diagram (Mermaid code block)
@@ -204,7 +198,8 @@ below and in Step 6.
 
 ### Step 6: Generate Requirements Diagram
 
-Generate a SysML requirements diagram in Mermaid `requirementDiagram` format.
+Generate a SysML requirements diagram in Mermaid `requirementDiagram` format. Read the notation from
+`${CLAUDE_PLUGIN_ROOT}/skills/generate-requirements-diagram/references/requirements_diagram_components.md` and `${CLAUDE_PLUGIN_ROOT}/skills/generate-requirements-diagram/references/mermaid_requirement_diagram.md`.
 
 **Critical syntax rules:**
 - Use underscores in IDs, NOT hyphens (e.g., `UR_001`, not `UR-001`)
@@ -224,9 +219,10 @@ Combine all generated sections following the PRD template structure:
 |:---------------------------|:-------------------------------|
 | Use Case Diagram           | 2.1-2.2 Use Case Diagram       |
 | Actors/Use Cases tables    | 2.3 Function List              |
-| UR table                   | 4.x Detailed Requirements      |
-| FR table                   | 4.1 Functional Requirements    |
-| NFR table                  | 4.2-4.4 Non-Functional         |
+| UR table                   | 4.1 User Requirements          |
+| FR table                   | 4.2 Functional Requirements    |
+| NFR table                  | 4.3-4.5 Non-Functional         |
+| Priority (MoSCoW)          | 4.6 Priority (MoSCoW)          |
 | Requirements Diagram       | 3.1 Requirements Diagram       |
 
 **Language consistency:**
@@ -239,7 +235,7 @@ Combine all generated sections following the PRD template structure:
 
 ### Step 8: Add YAML Front Matter
 
-Generate YAML front matter following `references/front_matter_prd.md` schema. See
+Generate YAML front matter following `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md` schema. See
 `templates/${SDD_LANG:-en}/front_matter_example.md` for a concrete example.
 
 | Field         | Rule                                                                                                                       |
@@ -270,20 +266,20 @@ PRD produced by Step 7 (existing content plus new additions), not a freshly rege
 | Step                  | Interactive       | CI (`--ci`)     | `--amend`                                          |
 |:-----------------------|:------------------|:----------------|:-----------------------------------------------------|
 | Vibe Coding risk       | Confirm with user | Skip            | Confirm with user (applies to the new requirements)  |
-| Existing PRD           | Confirm overwrite | Auto-approve    | Required — error if missing (Step 3.5)               |
+| Existing PRD           | Confirm overwrite | Overwrite this PRD only | Required — error if missing (Step 3.5)               |
 | Clarifying questions   | Ask if needed     | Skip            | Ask if needed                                        |
 | Use case diagram       | Full regenerate   | Full regenerate | Additions only (Step 4)                              |
 | Requirements analysis  | Full regenerate   | Full regenerate | New UR/FR/NFR only, continued IDs (Step 5)           |
 | Requirements diagram   | Full regenerate   | Full regenerate | New nodes/relationships only (Step 6)                |
 | **Save PRD file**      | **Save**          | **Save**        | **Save (merged/appended content)**                   |
-| prd-reviewer           | Run               | Skip            | Run                                                   |
-| front-matter-reviewer  | Run               | Skip            | Run                                                   |
+| prd-reviewer           | Run               | Run (fixes not applied) | Run                                                   |
+| front-matter-reviewer  | Run               | Run (fixes not applied) | Run                                                   |
 
 ## Post-Generation Actions
 
-### 1. Principle Compliance (Interactive Only)
+### 1. Principle Compliance
 
-> **CI Mode**: Skip this section.
+> **CI Mode**: Still run the reviews. Apply no fix; list the proposals as "not applied (CI)".
 
 After PRD generation:
 
@@ -295,6 +291,8 @@ After PRD generation:
 **If agent delegation is unavailable in the current execution environment**, do not silently skip these
 reviews or report them as completed. State explicitly in the output that principle/front-matter review
 was not performed and why, and list it as a manual review item for a human to run separately.
+In `--ci` mode, end the run with an error instead. Each call starts a new subagent and receives only the PRD path
+(`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules).
 
 If CONSTITUTION.md missing: Skip check, recommend `/sdd-init`.
 
@@ -333,9 +331,9 @@ Before saving the PRD file, verify:
 - [ ] (`--amend` only) Every pre-existing requirement ID, section, and diagram node is unchanged from Step 3.5
 - [ ] (`--amend` only) New requirement IDs continue from the existing PRD's maximum per prefix, with no collisions
 
-## Principle Compliance (Interactive Only)
+## Principle Compliance
 
-> **CI Mode**: Skip this section.
+> **CI Mode**: Still run the reviews. Apply no fix; list the proposals as "not applied (CI)".
 
 After PRD generation:
 
@@ -347,6 +345,8 @@ After PRD generation:
 **If agent delegation is unavailable in the current execution environment**, do not silently skip these
 reviews or report them as completed. State explicitly in the output that principle/front-matter review
 was not performed and why, and list it as a manual review item for a human to run separately.
+In `--ci` mode, end the run with an error instead. Each call starts a new subagent and receives only the PRD path
+(`${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules).
 
 If CONSTITUTION.md missing: Skip check, recommend `/sdd-init`.
 

@@ -1,0 +1,20 @@
+{
+  "name": "ai-sdd-workflow-codex",
+  "interface": {
+    "displayName": "AI-SDD Workflow"
+  },
+  "plugins": [
+    {
+      "name": "sdd-workflow",
+      "source": {
+        "source": "local",
+        "path": "./plugins/sdd-workflow"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Development"
+    }
+  ]
+}

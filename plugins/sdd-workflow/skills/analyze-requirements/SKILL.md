@@ -35,7 +35,7 @@ This skill operates in two modes:
 
 **Read the following references:**
 
-- `references/usecase_diagram_guide.md` - Use case diagram notation (for parsing input)
+- `${CLAUDE_PLUGIN_ROOT}/skills/generate-usecase-diagram/references/usecase_diagram_guide.md` - Use case diagram notation (for parsing input)
 
 **Read project principles if available:**
 
@@ -44,7 +44,7 @@ This skill operates in two modes:
 **Read project configuration if available:**
 
 - `${CLAUDE_PROJECT_DIR}/.sdd-config.json` - provides `id_conventions`, used in Generation Rules Step 0
-- `references/id_conventions_config.md` - PRD-level ID format resolution algorithm and defaults, used in Step 0
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md` - PRD-level ID format resolution algorithm and defaults, used in Step 0
 
 ## Input
 
@@ -69,7 +69,7 @@ When a feature name is provided, look for:
 
 ### 0. Resolve ID Conventions
 
-Determine the ID format for UR/FR/NFR before extracting requirements, per `references/id_conventions_config.md`
+Determine the ID format for UR/FR/NFR before extracting requirements, per `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md`
 § PRD-Level ID Format Resolution (default `UR_xxx`, `FR_xxx`, `NFR_xxx`). Use the resolved format consistently
 for every ID produced in Step 2.
 

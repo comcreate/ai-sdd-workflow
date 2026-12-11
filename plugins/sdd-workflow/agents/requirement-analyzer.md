@@ -28,7 +28,7 @@ $ARGUMENTS
 Requirement analysis report: validity assessment, detected issues, traceability status, proposals classified
 `[must]` / `[recommend]` / `[nits]`. Usage example: `${CLAUDE_PLUGIN_ROOT}/shared/examples/requirement_analyzer_usage.md`.
 
-## Fresh Context (EGM)
+## Fresh Context
 
 Start in a fresh context and judge only from the input above, the files you read, and the preloaded skill. If a fresh
 context cannot be established (target unresolvable, author rationale passed in as evidence, resumed on a previous run

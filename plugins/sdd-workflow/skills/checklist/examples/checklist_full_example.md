@@ -35,7 +35,7 @@ path is the same in both structures
 
 ### CHK-101 [P1] Functional Requirements Coverage
 
-- [ ] All functional requirements (FR-xxx) from PRD are implemented
+- [ ] All functional requirements (FR_xxx) from PRD are implemented
 - [ ] Each requirement maps to specific implementation
 - [ ] No requirements are partially implemented
 
@@ -44,13 +44,13 @@ path is the same in both structures
 - Check implementation coverage
 - Run `/check-spec {feature}` for consistency
 
-**Related Requirements**: FR-001, FR-002, FR-003
+**Related Requirements**: FR_001, FR_002, FR_003
 
 ---
 
 ### CHK-102 [P1] Non-Functional Requirements
 
-- [ ] Performance requirements (NFR-xxx) are met
+- [ ] Performance requirements (NFR_xxx) are met
 - [ ] Security requirements are implemented
 - [ ] Scalability requirements are addressed
 
@@ -59,7 +59,7 @@ path is the same in both structures
 - Run performance tests
 - Review security audit results
 
-**Related Requirements**: NFR-001 (Response time < 200ms), NFR-002 (Rate limiting)
+**Related Requirements**: NFR_001 (Response time < 200ms), NFR_002 (Rate limiting)
 
 ---
 
@@ -90,7 +90,7 @@ path is the same in both structures
 grep -r "export function" src/ | compare with spec
 ```
 
-**Reference**: `.sdd/specification/[{path}/]{feature}_spec.md` - Public API
+**Reference**: `.sdd/specification/[{path}/]{feature}_spec.md` - Operations
 
 ---
 
@@ -389,7 +389,7 @@ npm test -- --coverage
 - Check database query plans
 - Review caching strategy
 
-**Target**: Response time < 200ms (per NFR-001)
+**Target**: Response time < 200ms (per NFR_001)
 
 ---
 

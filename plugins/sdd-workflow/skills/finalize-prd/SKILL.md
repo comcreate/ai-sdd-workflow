@@ -40,8 +40,8 @@ This skill operates in two modes:
 
 | File                                                    | Purpose                                  |
 |:--------------------------------------------------------|:-----------------------------------------|
-| `references/prerequisites_directory_paths.md`           | Resolve `${SDD_*}` environment variables |
-| `references/id_conventions_config.md`                   | PRD-level ID format resolution algorithm and defaults (Integration Rule 5) |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md`           | Resolve `${SDD_*}` environment variables |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md`                   | PRD-level ID format resolution algorithm and defaults (Integration Rule 5) |
 
 **Load PRD template** (in order):
 
@@ -100,9 +100,10 @@ Map input artifacts to template sections:
 | Use case diagram     | 2.1-2.2 Use Case Diagram       | Overview and detailed sections      |
 | Actors table         | (included in use case section) | Merge into diagram section          |
 | Use Cases table      | 2.3 Function List              | Convert to text format              |
-| UR table             | 4.x Detailed Requirements      | User requirements section           |
-| FR table             | 4.1 Functional Requirements    | Expand to detailed descriptions     |
-| NFR table            | 4.2-4.4 Non-Functional         | Performance, interface, constraints |
+| UR table             | 4.1 User Requirements          | User requirements section           |
+| FR table             | 4.2 Functional Requirements    | Expand to detailed descriptions     |
+| NFR table            | 4.3-4.5 Non-Functional         | Performance, interface, constraints |
+| Priority (MoSCoW)    | 4.6 Priority (MoSCoW)          | One Must/Should/Could/Won't per requirement |
 | Requirements diagram | 3.1 Requirements Diagram       | Overall SysML diagram               |
 | Relationships        | (within diagram)               | Contains, derives, traces           |
 
@@ -167,7 +168,7 @@ omitting it.
 
 Generated PRDs must include YAML front matter at the top of the file.
 
-See `references/front_matter_prd.md` for full schema definition, dependency direction rules,
+See `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md` for full schema definition, dependency direction rules,
 and validation checklist.
 
 ### Common Field Rule

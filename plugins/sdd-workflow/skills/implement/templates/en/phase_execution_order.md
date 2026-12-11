@@ -20,7 +20,7 @@ Phase 5: Finishing (Polish)
 - And so on...
 ```
 
-**When --phase option specified**: Force start from specified phase
+**When `--start-from phase-<n>` is specified**: Force start from the specified phase (e.g. `--start-from phase-3`)
 
 ## Execute Per Phase
 

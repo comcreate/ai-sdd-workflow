@@ -40,7 +40,7 @@ if that comparison had been performed):
 `CHK-6xx`=Documentation, `CHK-7xx`=Security, `CHK-8xx`=Performance, `CHK-9xx`=Deployment
 
 **Basis** (per item, required): which document and statement the item was extracted from
-(e.g. `PRD FR-003`, `design §6 Architecture`), or `synthesized from: {component}` when derived from an
+(e.g. `PRD FR_003`, `design §6 Architecture`), or `synthesized from: {component}` when derived from an
 implementation component's existence rather than quoted from a document.
 
 ---
@@ -49,11 +49,11 @@ implementation component's existence rather than quoted from a document.
 
 ### CHK-101 [P1] Functional Requirements Coverage
 
-- [ ] All functional requirements (FR-xxx) from PRD are implemented
+- [ ] All functional requirements (FR_xxx) from PRD are implemented
 - [ ] Each requirement maps to specific implementation
 - [ ] No requirements are partially implemented
 
-**Basis**: PRD FR-xxx (extracted)
+**Basis**: PRD FR_xxx (extracted)
 
 **Verification**:
 
@@ -65,11 +65,11 @@ implementation component's existence rather than quoted from a document.
 
 ### CHK-102 [P1] Non-Functional Requirements
 
-- [ ] Performance requirements (NFR-xxx) are met
+- [ ] Performance requirements (NFR_xxx) are met
 - [ ] Security requirements are implemented
 - [ ] Scalability requirements are addressed
 
-**Basis**: PRD NFR-xxx (extracted)
+**Basis**: PRD NFR_xxx (extracted)
 
 **Verification**:
 
@@ -130,7 +130,7 @@ implementation component's existence rather than quoted from a document.
 # Compare implementation with spec
 ```
 
-**Reference**: Specification § Public API
+**Reference**: Specification § Operations
 
 ---
 

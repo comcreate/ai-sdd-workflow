@@ -8,6 +8,7 @@ Uses only the Python standard library (pathlib / json) so it runs cross-platform
 without external tools (find / sed / jq / grep / awk).
 """
 
+import argparse
 import json
 import os
 import shutil
@@ -16,9 +17,14 @@ from pathlib import Path
 
 # Shared modules live in plugins/sdd-workflow/scripts (three levels up + scripts).
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-from hook_common import is_external_sdd_root, resolve_project_root  # noqa: E402
+from hook_common import is_external_sdd_root, load_or_create_config, resolve_project_root  # noqa: E402
 from env_export import rewrite_exports  # noqa: E402
-from principles_sync import sync_all as sync_principles_and_rules  # noqa: E402
+from principles_sync import (  # noqa: E402
+    get_plugin_version,
+    sync_all as sync_principles_and_rules,
+    sync_principles_file,
+)
+from sdd_index import rebuild_all  # noqa: E402
 
 # Comment written above the cache entry appended to the project's .gitignore.
 GITIGNORE_COMMENT = "# AI-SDD generated cache (not intended to be committed)"
@@ -64,6 +70,7 @@ def read_config(config_file: Path) -> dict:
         "adr": directories.get("adr") or "adr",
         "task": directories.get("task") or "task",
         "lang": config.get("lang") or "en",
+        "index": config.get("index") is not False,
     }
 
 
@@ -189,16 +196,25 @@ def export_env_vars(config: dict) -> None:
         log("Environment variables exported to CLAUDE_ENV_FILE")
 
 
-def main() -> None:
+def main(*, codex: bool = False, default_lang: str = "en") -> None:
     """Main execution"""
-    project_root = get_project_root()
-    plugin_root = get_plugin_root()
+    if codex:
+        project_root = Path(resolve_project_root(cwd=os.getcwd()))
+        plugin_root = Path(__file__).resolve().parents[3]
+    else:
+        project_root = get_project_root()
+        plugin_root = get_plugin_root()
 
     config_file = project_root / ".sdd-config.json"
+    if codex:
+        load_or_create_config(str(config_file), default_lang)
     config = read_config(config_file)
 
     sdd_root = config["root"]
     sdd_dir = project_root / sdd_root
+    if codex and is_external_sdd_root(sdd_root, str(project_root)):
+        log(f"プロジェクト内の相対パスを AI-SDD ルートに指定してください: {sdd_root}")
+        sys.exit(1)
 
     # --- Phase 1: Ensure .sdd root exists ---
     log(f"Ensuring {sdd_root}/ directory exists...")
@@ -213,28 +229,39 @@ def main() -> None:
     # active right now. /sdd-init can run after /reload-plugins swapped the
     # plugin version without a SessionStart event, in which case the hook has not
     # re-synced them and they would stay on the previous version.
-    log("Syncing AI-SDD-PRINCIPLES.md / .claude/rules/ai-sdd-instructions.md...")
-    sync_principles_and_rules(str(plugin_root), str(project_root), sdd_root, str(sdd_dir))
+    if codex:
+        plugin_root_path = str(plugin_root)
+        sync_principles_file(plugin_root_path, str(sdd_dir), get_plugin_version(plugin_root_path))
+    else:
+        log("Syncing AI-SDD-PRINCIPLES.md / .claude/rules/ai-sdd-instructions.md...")
+        sync_principles_and_rules(str(plugin_root), str(project_root), sdd_root, str(sdd_dir))
 
     # --- Phase 2: Copy templates (if not exist) ---
     copy_templates(sdd_dir, plugin_root, config["lang"])
 
     # --- Phase 3: Ignore the generated cache directory ---
     update_gitignore(project_root, sdd_root)
+    if codex and config["index"]:
+        rebuild_all(str(project_root))
 
     # --- Phase 4: Cleanup ---
     update_required_file = sdd_dir / "UPDATE_REQUIRED.md"
-    if update_required_file.is_file():
+    if not codex and update_required_file.is_file():
         update_required_file.unlink()
         log("Deleted: UPDATE_REQUIRED.md")
 
     # --- Phase 5: Export environment variables to CLAUDE_ENV_FILE ---
     # Note: These variables are already set by session-start.py, but we ensure they're current
-    export_env_vars(config)
+    if not codex:
+        export_env_vars(config)
 
     log("Completed successfully")
     sys.exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--codex", action="store_true")
+    parser.add_argument("--default-lang", choices=("en", "ja"), default="en")
+    args = parser.parse_args()
+    main(codex=args.codex, default_lang=args.default_lang)

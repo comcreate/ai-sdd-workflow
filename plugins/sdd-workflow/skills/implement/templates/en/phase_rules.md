@@ -15,12 +15,14 @@
 
 ```
 1. Check test tasks in tasks.md
-2. Create failing tests for each feature
-3. Run tests and confirm Red (failure)
-4. Mark [x] in tasks.md
+2. Create tests for each feature
+3. Run the tests and check each against what it is for. Which kind a test is follows the principles, the PRD and the spec:
+    - A test that asks for **new behavior** must fail (Red)
+    - A test that guards **existing behavior** (a regression test) must pass
+4. Mark [x] in tasks.md only after step 3 holds for every test
 ```
 
-**Completion Criteria**: All test cases created and failing as expected
+**Completion Criteria**: All test cases created; new-behavior tests fail as expected and regression tests pass. Do not move on to Phase 3 before that
 
 ## Phase 3: Core
 
@@ -36,13 +38,14 @@
 ## Phase 4: Integration
 
 ```
-1. Write integration tests between modules first
-2. Run integration tests and confirm Red
-3. Implement integration parts to make them Green
-4. Mark [x] in tasks.md
+1. Check how the new code joins the existing code (design draft)
+2. Write the integration tests between modules
+3. Implement the integration with the existing code
+4. Run the integration tests and make them pass (Green)
+5. Mark [x] in tasks.md
 ```
 
-**Completion Criteria**: Integration tests passing
+**Completion Criteria**: Integration tests with the existing code passing
 
 ## Phase 5: Polish
 

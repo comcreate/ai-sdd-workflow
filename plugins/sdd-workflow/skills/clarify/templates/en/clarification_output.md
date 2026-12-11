@@ -149,7 +149,7 @@ Answers will be integrated into `${SDD_SPECIFICATION_PATH}/[{parent}/]{feature}_
 1. **Answer questions**: Please answer the above questions
 2. **Update specification**: We will update the specification based on answers
 3. **Re-scan**: Re-run `/clarify {feature}` to verify clarity
-4. **Target**: Overall score of 80% or higher recommended before implementation
+4. **Target**: Overall score of 80% or higher recommended before implementation (a guide: whether to start implementing is the human's decision)
 
 ### Recommended Manual Verification
 

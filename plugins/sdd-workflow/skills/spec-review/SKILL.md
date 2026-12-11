@@ -26,11 +26,16 @@ then defaults (`SDD_ROOT`, `SDD_REQUIREMENT_PATH`, `SDD_SPECIFICATION_PATH`, `SD
 
 PRD requirement IDs are not assumed hyphenated: resolve them per
 `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md` § PRD-Level ID Format Resolution (default
-`UR_xxx`, `FR_xxx`, `NFR_xxx`). Spec-level IDs are hyphenated (`FR-xxx`, `NFR-xxx`) per
-`id_conventions.spec_functional` / `spec_nonfunctional`; do not conflate the two in PRD ↔ spec traceability.
+`UR_xxx`, `FR_xxx`, `NFR_xxx`). Spec-level IDs are `SPEC_` + the requirement ID (`SPEC_FR_001`; a split
+specification gets an uppercase letter, `SPEC_FR_001_A`) per `id_conventions.spec`. A spec must not define
+requirements (no requirement table; no `FR-001` form): requirement definitions live in the PRD. A legacy spec that still has
+the hyphenated table is reported as a recommendation to migrate, not as an error.
 
 Follow `${CLAUDE_PLUGIN_ROOT}/shared/references/index_fast_path.md` (tables: `Metadata`, `Requirement IDs`,
 `Data Models`, `API Signatures`). Raw Read of a file only when full section text is needed.
+The index fills `API Signatures` only from `GET /path`-style lines and `Data Models` only from typed code blocks. A
+new-format spec lists operations and data items in tables, so these two index tables can be empty for it: that is
+not a finding. Read the spec's operations list and data item definitions directly.
 
 ## Review Perspectives (priority order)
 
@@ -104,8 +109,10 @@ Verify every PRD requirement is covered by the spec. If no PRD exists, skip and 
 
 | Check target | Verification | Importance |
 |:---|:---|:---|
-| Requirement ID mapping | Every PRD ID appears in the spec with a corresponding section | High |
-| Functional requirement coverage | Implementation approach for each PRD FR documented | High |
+| Requirement ID mapping | Every PRD requirement ID appears in the spec's requirement-to-specification map with a `SPEC_` ID derived from it (only a design constraint DC may be marked "Requirement only"; an FR / NFR / IR without a `SPEC_` ID is a gap: FR in the functional specifications, NFR in the non-functional specifications, IR in the operations list), and each specification section exists. Exception: a reverse-engineered spec from `plan-refactor` (tag `reverse-engineered`) has no PRD yet, so its requirement IDs are provisional and a missing PRD mapping is not a finding; its NFR specifications state only observable behavior and measurement conditions, so do not ask them for a target or acceptance criteria (the target is set when the PRD is written) | High |
+| Specification fields | Judged per requirement type. FR specification: preconditions/postconditions, normal behavior, input conditions, error behavior, boundary values and acceptance criteria (state transitions only when the feature has state). NFR specification: observable behavior, target, measurement conditions and acceptance criteria. IR specification (a row of the operations list): input, output and errors. Do not ask an NFR or IR specification for the FR fields | High |
+| Spec stays in its layer | No requirement definition (FR/NFR table, priority, rationale), no language-specific type, no code snippet, no file/class-bound API table, no "how it is achieved" for an NFR | High |
+| Functional requirement coverage | Observable behavior for each PRD FR documented (not the implementation approach) | High |
 | NFR reflection | Each NFR quantified (`nfr_checklist.md` Level 2+); missing measurement method (Level 2 vs 3) is a suggestion only | Medium |
 | Coverage threshold | ≥ 80%, Not Covered = 0 | High |
 | Terminology consistency | Same terms in PRD and spec | Low |
@@ -122,8 +129,8 @@ models, functional requirements, constraints, find each in the design, and verif
 
 | Check target | Verification | Importance |
 |:---|:---|:---|
-| API definition detailing | Spec API detailed in design | High |
-| Type definition consistency | Spec types match design | High |
+| API definition detailing | Each spec operation (name, input, output, errors) is detailed in the design's interface definition, which adds the typed signatures | High |
+| Data definition consistency | Each spec data item (name, meaning, required, constraints) matches the design's data model, which adds the types | High |
 | Constraint consideration | Spec constraints considered | Medium |
 | Functional requirement implementation approach | Documented in design | High |
 | Terminology consistency | Same terms | Low |
@@ -178,9 +185,11 @@ Flat (`{feature}_spec.md`) and hierarchical (`{parent}/index_spec.md`, `{parent}
 |:---|:---|
 | Background | Why the feature is needed |
 | Overview | What it achieves |
-| API | Public interfaces defined |
-| Data model | Major types/entities defined |
-| No technical details | Implementation details excluded |
+| Requirement-to-specification map | Every PRD requirement ID is mapped to a `SPEC_` ID (DC only may be marked "Requirement only") |
+| Specifications per requirement ID | Behavior, input conditions, errors, boundary values and acceptance criteria are stated |
+| Operations | Public operations defined by name, input, output and errors |
+| Data items | Logical data items defined when the feature has data (optional section) |
+| No technical details | Implementation details excluded; no requirement definitions, typed definitions or code snippets |
 | PRD mapping | Mapping to requirement IDs is clear |
 | Hierarchical structure | `index_spec.md` has the parent overview |
 | No marker residue | `<MUST>` / `<RECOMMENDED>` / `<OPTIONAL>` removed from headings |

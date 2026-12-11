@@ -46,8 +46,9 @@ remove that line and state why it was skipped
 ### Recommended Manual Verification
 
 - [ ] Verify generated specification content matches user intent
-- [ ] Verify technology stack selection fits project constraints
-- [ ] Verify data model type definitions follow project conventions
+- [ ] Verify every requirement ID in the Requirement is in the §3 map and each specification ID is derived from its requirement ID
+- [ ] Verify each specification has preconditions, behavior, input conditions, errors, boundary values and acceptance criteria
+- [ ] Verify no requirement definitions or "how to build it" (types, code, how it is achieved) leaked into the specification
 
 ### Verification Commands
 

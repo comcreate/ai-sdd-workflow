@@ -25,6 +25,8 @@
 
 ## Recommended Actions
 
+> リスクレベルと推奨開始フェーズは目安です。実装を始めるかどうかは、人間が決めます。
+
 1. {Specific action to clarify requirements}
 2. {Specific action...}
 

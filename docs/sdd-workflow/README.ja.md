@@ -43,7 +43,20 @@ Vibe Coding は、曖昧な指示によって AI が数千もの未定義の要�
 
 ## インストール
 
-### 方法 1: マーケットプレイスからインストール（推奨）
+### Codex
+
+macOS または Linux の Codex CLI と Python 3.9 以降を使用します。公開リポジトリをマーケットプレイスとして追加し、プラグインをインストールします。
+
+```sh
+codex plugin marketplace add comcreate/ai-sdd-workflow
+codex plugin add sdd-workflow@ai-sdd-workflow-codex
+```
+
+利用先のプロジェクトを開き、Codex に「`sdd-workflow:sdd-init` スキルで日本語の AI-SDD を初期化して」と指示してください。セッション開始時の同期、入力時の確認、`apply_patch` による編集の検査を使うには、Codex の `/hooks` でプラグインのフックを確認して信頼してください。
+
+### Claude Code
+
+#### 方法 1: マーケットプレイスからインストール（推奨）
 
 Claude Code で以下を実行:
 
@@ -54,14 +67,14 @@ Claude Code で以下を実行:
 次にプラグインをインストール:
 
 ```
-/plugin install sdd-workflow@comcreate/ai-sdd-workflow
+/plugin install sdd-workflow@ai-sdd-workflow
 ```
 
 マーケットプレイスのリポジトリ（[comcreate/ai-sdd-workflow](https://github.com/comcreate/ai-sdd-workflow)）は
 カタログから同じリポジトリの `plugins/sdd-workflow/` を参照します。リリースごとの ZIP と SHA-256 は
 [GitHub Release](https://github.com/comcreate/ai-sdd-workflow/releases) で取得できます。
 
-### 方法 2: リリースの zip から読み込む
+#### 方法 2: リリースの zip から読み込む
 
 リリースの zip（`{VERSION}` を `5.3.1` などの取得したいバージョンに置き換える）をダウンロードして展開し、
 展開された `sdd-workflow` ディレクトリを `--plugin-dir` で読み込みます:
@@ -76,7 +89,7 @@ claude --plugin-dir ./sdd-workflow
 
 `--plugin-dir` はそのセッション限りの読み込みです。常用する場合は方法 1 を使ってください。
 
-### 確認
+#### 確認
 
 Claude Code で `/plugin` コマンドを実行し、`sdd-workflow` が表示されることを確認してください。
 
@@ -128,12 +141,15 @@ Claude Code で `/plugin` コマンドを実行し、`sdd-workflow` が表示さ
 
 | エージェント                    | 説明                                                            |
 |:--------------------------|:--------------------------------------------------------------|
-| `prd-reviewer`            | PRD の品質と CONSTITUTION.md 準拠をレビュー。違反に対する修正提案を生成                |
+| `prd-reviewer`            | PRD の品質と CONSTITUTION.md 準拠、文の境界（PRD か spec・設計か）、要求の分類をレビュー。修正提案を生成 |
 | `spec-reviewer`           | 仕様書・設計ドラフトの品質、CONSTITUTION.md 準拠、spec ↔ adr の決定整合をレビュー。違反に対する修正提案を生成 |
 | `requirement-analyzer`    | SysML 要件図ベースの分析、要件のトレーサビリティと検証                                |
 | `clarification-assistant` | 仕様明確化支援。9つのカテゴリで要件を分析し、統合提案を出力                                |
+| `readiness-reviewer`      | 実装の前に `tasks.md` を読み取り専用で確認する。実装する側が、tasks.md と参照される文書だけで、設計の判断をせずに始められるか。決まっていない選択、曖昧な完了条件、文書どうしの矛盾、依存の順序、設計の網羅を報告する。`/task-breakdown` が新しい文脈で起動する |
+| `implementer`             | 承認された設計ドラフト・`tasks.md`・そこから参照される文書・コードだけを根拠に、新しい文脈で `tasks.md` を 5 段階の TDD で実装する。最初に設計ドラフトの承認を確かめ、spec の本文は変更せず、判断が要る点では止まって報告する（利用者には質問できない）。`/implement` が起動する |
+| `impl-reviewer`           | 実装を、spec と承認された計画に照らして読み取り専用で確認する。spec ↔ 実装の乖離、リテラル値のずれ、`impl-status` による分類、tasks.md・設計ドラフトにない変更を報告し、確認できなかったものは範囲内とは扱わない。`/check-spec` が新しい文脈で起動する |
 | `front-matter-reviewer`   | AI-SDD ドキュメントの YAML front matter を検証。フィールド形式、依存方向、ADR のファイル単位 supersede ポインタ、ID 一意性をチェック |
-| `cross-prd-reviewer`      | 複数 PRD 間の整合性をレビュー。カテゴリ境界、用語、スタイル、原則参照網羅性をチェック                 |
+| `cross-prd-reviewer`      | 複数 PRD 間の整合性をレビュー。カテゴリ境界、用語、スタイル、原則参照網羅性、粒度、疎結合をチェック |
 
 ### スキル（ユーザー起動可能）
 
@@ -258,6 +274,13 @@ GitHub や JIRA などのトラッカーに対して検証されることはな�
 つまり `--ticket` が必須なのは最後の行のケースだけです。各ドラフトの front matter に
 `depends-on: ["spec-{feature}"]` を書いておけば、この場合も回避できます。
 
+`/check-spec` 自身は、入力を集めて報告をまとめるだけです。比較は、読み取り専用の `impl-reviewer` エージェントが、毎回新しい
+サブエージェントとして行います。このエージェントが見るのは、spec・コード・変更一覧・差分で、実装したときの会話は見ません。スクリプト
+（`collect-changes.py`）が、実装ログに記録した開始時点のコミットからの変更を `.sdd/.cache/check-spec/` に書き出し、レビューの直前に照合します。
+照合に通らないとき、または開始時点のコミットや計画（tasks.md・設計ドラフト）が見つからないときは、報告は**確認できなかった**と書き、
+変更を計画の範囲内とは扱いません（`--ci` ではエラー終了）。チケットも実装ログもまったくない場合（`/task-cleanup` のあとなど、実装中ではない）は、
+計画の確認は**対象なし**と報告し、`--ci` でもエラーにしません。
+
 `--full` を付けると追加で `spec-reviewer` エージェントによる**ドキュメントレベル**のレビューが走ります。
 内容は PRD ↔ 仕様書のトレーサビリティ、spec ↔ adr の決定整合（現行＝最新かつ未覆の決定が仕様書と一致するか、
 仕様書が覆された決定に依拠していないか、仕様書の振る舞いの背後にある決定がそもそも記録されているか）、
@@ -271,6 +294,10 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 ```
 /task-breakdown task-management TICKET-123
 ```
+
+`tasks.md` を保存したあと、このスキルは読み取り専用の `readiness-reviewer` エージェントを新しいサブエージェントとして起動します。
+渡すのは `tasks.md` と設計ドラフトのパスだけで、実装する側が設計の判断をせずに始められるかを確かめます。対話では指摘を見せて、
+採用した修正だけを適用します。`--ci` では何も適用せず「未適用（CI）」として並べ、サブエージェントを起動できないときはエラー終了します。
 
 #### タスククリーンアップ
 
@@ -303,6 +330,11 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 
 5つのフェーズ（Setup→Tests→Core→Integration→Polish）で実装を実行し、tasks.md に進捗を自動マークします。
 
+`/implement` 自身は、前提の確認、設計ドラフトの `status` が `approved`（人間が承認する）であることの確認（`draft` / `review` のときは、いま承認するかを尋ね、あなたの答えだけが `approved` にする。承認しなければ、何も変えずに止まる。`--ci` では、尋ねずにエラー終了する。それ以外のときは止まり、`--ci` ではエラー終了する）、
+実装ログへの開始時点のコミットの記録、`implementer` エージェントの新しいサブエージェントとしての起動、停止点の中継だけを行います。
+エージェントは、設計ドラフト・`tasks.md`・そこから参照される文書・コードだけを根拠に、新しい文脈で実装します。利用者には質問できないので、仕様の曖昧、
+計画に載っていない仕様とのずれ、失敗が続くテストでは、止まって報告します。答えは実装ログの「停止点と判断」に書かれ、新しい `implementer` が `--continue` で再開します。
+
 #### 品質チェックリスト生成
 
 ```
@@ -320,6 +352,8 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 ```
 
 検証コマンド（テスト、リンター、セキュリティスキャン）を自動実行し、結果をチェックリストに記録します。
+このスキルは、実装した人の会話を引き継がない**fork した文脈**で動くので、合格は、ツールの結果と文書から決まり、「テストは通した」という申告では決まりません。
+fork した文脈を作れないときは、現在の会話の中では検証せず、実行しなかったと報告します（`--ci` ではエラー終了）。必須の引数が足りないときもエラーです（fork したスキルは質問できません）。
 
 #### プロジェクト憲章管理
 
@@ -330,6 +364,8 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 ```
 
 プロジェクトの非交渉可能な原則を定義・管理します。最初に `/constitution init` で憲章ファイルを作成してください。
+`/constitution validate` は、新しいスキル `constitution-validate` を、現在の会話を引き継がない**fork した文脈**で動かし、その報告を
+中継します（その場では検証しません）。フックが文書の更新後に勧める `doc-consistency-checker` も、同じ fork で動きます。
 
 ### 完全なワークフロー例
 
@@ -705,8 +741,10 @@ claude --debug
 | それ以外すべて                                                                   | 事前承認しない                                                              | Claude Code が確認を求める |
 
 「それ以外すべて」には、上記パス外への書き込み、任意のシェルコマンド、削除コマンド `git rm` / `rm`、
-直接実行するテスト・リンターが含まれます。`/implement` と `/task-cleanup` は `Bash` を**一切事前承認していません**。
-そのため `/task-cleanup` の `git ls-files` と `git rm` / `rm` による削除を含め、実行するコマンドごとに確認が入ります。
+直接実行するテスト・リンターが含まれます。`/task-cleanup` は `Bash` を**一切事前承認していません**。
+そのため `git ls-files` と `git rm` / `rm` による削除を含め、実行するコマンドごとに確認が入ります。`/implement` が事前承認するのは、
+読むだけの `git rev-parse` と `git status`（開始時点のコミットと、開始前から未コミットだった変更の記録用）の 2 つだけで、`implementer` が
+テストやリンターのために実行するコマンドは、スキルでは事前承認しません。
 これらの削除の前に、`/task-cleanup` は対象が task ルート直下の単一チケットディレクトリであることを検証し、
 確認画面に解決済みのパスを表示します。
 
@@ -829,7 +867,7 @@ Serena は LSP（Language Server Protocol）ベースのセマンティックコ
 | スキル               | Serena 連携時の強化内容                 |
 |:------------------|:--------------------------------|
 | `/generate-spec`  | 既存コードの API/型定義を参照して一貫性のある仕様生成   |
-| `/check-spec`     | シンボルベース検索による高精度な API 実装とシグネチャ検証 |
+| `/check-spec`     | シンボルベース検索による高精度な API 実装とシグネチャ検証（`impl-reviewer` が読み取り専用の道具で行う。Serena のサーバー名は `serena` であること） |
 | `/task-breakdown` | 変更影響範囲を分析して正確なタスク依存関係をマッピング     |
 
 ### Serena なしの場合
@@ -967,12 +1005,12 @@ sdd-workflow/
 │   ├── requirement-analyzer.md    # 要求分析エージェント
 │   ├── clarification-assistant.md # 仕様明確化アシスタント
 │   ├── front-matter-reviewer.md   # YAML front matter検証エージェント
+│   ├── implementer.md             # 実装エージェント（新しい文脈。implement が起動）
+│   ├── impl-reviewer.md           # 実装レビューエージェント（読み取り専用。check-spec が起動）
+│   ├── readiness-reviewer.md      # タスクの実装準備レビューエージェント（読み取り専用。task-breakdown が起動）
 │   └── cross-prd-reviewer.md      # PRD横断整合レビューエージェント
 ├── shared/                        # スキル・エージェント共通のサポートファイル
 │   ├── references/                # 共通参照ドキュメント
-│   │   ├── mermaid_notation_rules.md          # Mermaid記法ガイド
-│   │   ├── usecase_diagram_guide.md           # ユースケース図ガイド
-│   │   ├── requirements_diagram_components.md # SysML要求図
 │   │   ├── document_dependencies.md           # ドキュメント依存関係チェーン
 │   │   ├── front_matter_*.md                  # YAML front matter 参照資料
 │   │   └── prerequisites_*.md                 # 前提条件参照資料
@@ -981,11 +1019,13 @@ sdd-workflow/
 ├── skills/
 │   ├── sdd-init/                  # AI-SDDワークフロー初期化
 │   ├── constitution/              # プロジェクト憲章管理
+│   ├── constitution-validate/     # 憲章への準拠の検証（fork した文脈。/constitution validate が呼ぶ）
 │   ├── generate-spec/             # 仕様書/設計書生成
 │   ├── generate-prd/              # PRD生成
 │   ├── check-spec/                # 整合性チェック
 │   ├── task-breakdown/            # タスク分解
-│   ├── implement/                 # TDDベース実装の実行
+│   ├── implement/                 # TDDベース実装（呼び出し側: 承認の確認・開始の記録・停止点の中継）
+│   ├── implement-execution/       # implementer の TDD 手順（エージェントが読み込む）
 │   ├── clarify/                   # 仕様明確化
 │   ├── task-cleanup/              # タスククリーンアップ
 │   ├── render-adr-review/         # ADR軸レビューHTMLレンダリング
@@ -1002,6 +1042,8 @@ sdd-workflow/
 │   ├── vibe-detector/             # Vibe Coding検出スキル
 │   ├── doc-consistency-checker/   # ドキュメント整合性チェッカー
 │   ├── spec-review/               # spec-reviewer のレビュー観点（エージェントが読み込む）
+│   ├── impl-review/               # impl-reviewer のレビュー観点（エージェントが読み込む）
+│   ├── readiness-review/          # readiness-reviewer のレビュー観点（エージェントが読み込む）
 │   ├── prd-review/                # prd-reviewer のレビュー観点（エージェントが読み込む）
 │   ├── requirement-analysis/      # requirement-analyzer の手順（エージェントが読み込む）
 │   ├── clarification-analysis/    # clarification-assistant の手順（エージェントが読み込む）
@@ -1010,7 +1052,7 @@ sdd-workflow/
 │   # 各スキルの構成:
 │   # ├── SKILL.md                 # スキル定義
 │   # ├── templates/{en,ja}/       # 言語別テンプレート
-│   # ├── references/              # shared参照へのsymlink
+│   # ├── references/              # スキル固有の参照資料（共有資料は shared/ を直接参照）
 │   # └── examples/                # 使用例（オプション）
 ├── hooks/
 │   └── hooks.json                 # フック設定
