@@ -1,0 +1,62 @@
+name: Retag Release
+
+# リリースのタグは、開発リポの release.yml が、カタログ更新の PR（[release] コミット）をマージする前の main に作る。
+# そのままだと、タグの中身が 1 つ前のバージョンになる。
+# そこで、[release] コミットが main に入ったら、同名のタグをそのコミットへ付け替える。
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: retag-release
+  cancel-in-progress: false
+
+jobs:
+  retag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: タグを決める
+        id: tag
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          # 例: "[release] sdd-workflow v5.5.0 を配布カタログと文書に反映 (#148)"
+          TAG=$(printf '%s' "$MESSAGE" | head -n1 | sed -nE 's/^\[release\] [A-Za-z0-9._-]+ (v[0-9]+\.[0-9]+\.[0-9]+[^ ]*) .*/\1/p')
+          if [ -z "$TAG" ]; then
+            echo "リリースのコミットではないので、何もしない"
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: マニフェストのバージョンがタグと一致することを確かめる
+        if: steps.tag.outputs.tag != ''
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          MARKET=$(jq -r '.metadata.version' .claude-plugin/marketplace.json)
+          PLUGIN=$(jq -r '.version' plugins/sdd-workflow/.claude-plugin/plugin.json)
+          if [ "$MARKET" != "$VERSION" ] || [ "$PLUGIN" != "$VERSION" ]; then
+            echo "::error::$TAG と一致しない: marketplace.json=$MARKET, plugin.json=$PLUGIN"
+            exit 1
+          fi
+
+      - name: タグをこのコミットへ付け替える
+        if: steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" > /dev/null 2>&1; then
+            echo "::error::タグ $TAG がまだ無い。開発リポの Release が先に作られているはず"
+            exit 1
+          fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" -f sha="$GITHUB_SHA" -F force=true
+          echo "$TAG を $GITHUB_SHA に付け替えた"
