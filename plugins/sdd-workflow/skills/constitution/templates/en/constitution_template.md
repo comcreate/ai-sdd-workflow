@@ -147,7 +147,7 @@ Higher priority principles take precedence over lower priority principles.
 **Validation Method**:
 
 - [ ] The abstract spec exists under `specification/` (`{feature-name}.md` or `{feature-name}_spec.md`)
-- [ ] The technical design exists as `task/{ticket-number}/design-draft.md` while the ticket is open
+- [ ] A human-approved plan exists before implementation (`task/{ticket-number}/design-draft.md`, or the plan recorded in the implementation log)
 - [ ] The decisions are recorded in `adr/{feature-name}.md` at cleanup
 - [ ] Specifications are up-to-date (updated before implementation)
 
@@ -179,7 +179,7 @@ Higher priority principles take precedence over lower priority principles.
 | Standard           | Requirement                            | Location              | Update Frequency      |
 |:-------------------|:---------------------------------------|:----------------------|:----------------------|
 | **Specifications** | Every feature has an abstract spec (`_spec` suffix optional) | `${SDD_SPECIFICATION_PATH}/` | Before implementation |
-| **Design Drafts**  | Every ticket under work has `design-draft.md` (temporary) | `${SDD_TASK_PATH}/{ticket-number}/` | During design phase |
+| **Design Drafts**  | When a ticket's plan is a design draft, it is `design-draft.md` (temporary) | `${SDD_TASK_PATH}/{ticket-number}/` | During design phase |
 | **Decision Logs**  | Every settled decision is an entry in the feature's log | `${SDD_ADR_PATH}/` | At task cleanup |
 | **API Docs**       | All public APIs documented             | In source files       | With code changes     |
 | **README**         | Up-to-date setup instructions          | Project root          | As needed             |

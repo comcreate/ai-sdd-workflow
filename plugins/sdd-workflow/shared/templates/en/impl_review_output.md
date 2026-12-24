@@ -21,6 +21,14 @@
 ※ Add "Module structure / technology stack" only when a design draft was read.
 ※ Always emit the adr row: adr staleness is not detected automatically, so the report must not read as "adr verified".
 
+#### Checked sections (always emitted)
+
+| Spec section / requirement ID | Result |
+|:--|:--|
+| §{section} ({requirement ID}) | 🟢 Consistent / 🔴 Finding / 🔵 Info (ahead of the implementation) / ⚪ Not compared |
+
+※ List every spec section and requirement ID you compared, including the consistent ones. `/run-checklist` passes an item only when its section / ID is listed here as 🟢 Consistent.
+
 #### Downgrade summary (always emitted, zero included)
 
 | Downgrade | Count | Specs |
@@ -95,9 +103,11 @@ Documented in the spec, no implementation found. Classified by the spec's `impl-
 **Status**: ✅ Confirmed / ➖ Not applicable (no ticket and no implementation log: nothing is under way; not checked, not a failure) / ⚪ Could not be confirmed (reason: `{base-missing | plan-missing | head-changed | worktree-changed | script-failure | meta.json missing}`)
 
 ※ When it could not be confirmed, say so and do not describe the change as within the plan. For `base-missing` write
-"the start commit's record was not found"; for `plan-missing` write "tasks.md and the design draft were not found"; for `script-failure` write "the script that writes the change list failed, so the change could not be checked".
+"the start commit's record was not found"; for `plan-missing` write "no approved plan was found (a design draft, or a plan recorded in the implementation log with its approval)"; for `script-failure` write "the script that writes the change list failed, so the change could not be checked".
 
-**Outside the plan** (changes with no counterpart in tasks.md / the design draft):
+**Documents not counted as the plan**: {paths and reasons from `plan_excluded`, or "None"}
+
+**Outside the plan** (changes with no counterpart in the approved plan):
 
 | File | Change | Why it has no counterpart |
 |:--|:--|:--|

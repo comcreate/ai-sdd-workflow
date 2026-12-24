@@ -51,7 +51,7 @@ def prepare_templates(
     sdd_lang: str,
     output_dir: Path
 ) -> None:
-    """Prepare specification and design templates"""
+    """Prepare the specification template"""
     log("Preparing templates...")
 
     skill_dir = plugin_root / "skills" / "generate-spec"
@@ -68,19 +68,6 @@ def prepare_templates(
         log(f"Using skill spec template: templates/{sdd_lang}/spec_template.md")
     else:
         log("WARNING: No spec template found")
-
-    # Design template
-    project_design_template = project_root / sdd_root / "DESIGN_DOC_TEMPLATE.md"
-    skill_design_template = skill_dir / "templates" / sdd_lang / "design_template.md"
-
-    if project_design_template.exists():
-        shutil.copy2(project_design_template, output_dir / "design_template.md")
-        log(f"Using project design template: {sdd_root}/DESIGN_DOC_TEMPLATE.md")
-    elif skill_design_template.exists():
-        shutil.copy2(skill_design_template, output_dir / "design_template.md")
-        log(f"Using skill design template: templates/{sdd_lang}/design_template.md")
-    else:
-        log("WARNING: No design template found")
 
 
 def copy_references(plugin_root: Path, output_dir: Path) -> None:
@@ -103,7 +90,6 @@ def export_env_vars(output_dir: Path) -> None:
     wrote = rewrite_exports("GENERATE_SPEC_", [
         f'export GENERATE_SPEC_CACHE_DIR="{output_dir}"',
         f'export GENERATE_SPEC_SPEC_TEMPLATE="{output_dir / "spec_template.md"}"',
-        f'export GENERATE_SPEC_DESIGN_TEMPLATE="{output_dir / "design_template.md"}"',
         f'export GENERATE_SPEC_REFERENCES="{output_dir / "references"}"',
     ])
     if wrote:

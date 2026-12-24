@@ -40,7 +40,7 @@ downstream documents.
 prd ← spec (depends-on: ["prd-*"]) ← design (depends-on: ["spec-*"]) ← task (depends-on: ["design-*"])
 ```
 
-- **Task**: Depends on design (`"design-*"`)
+- **Task**: Depends on design (`"design-*"`); without a design draft, on the spec (`"spec-*"`)
 
 ## Validation Checklist
 

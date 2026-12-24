@@ -84,7 +84,8 @@ Parse the input to identify:
 | **Actors** | From use case diagram or requirements text |
 | **Use Cases** | From use case diagram or requirements text |
 | **Relationships** | Include/extend relationships between use cases |
-| **Business Context** | Background information if available |
+| **Business Context** | Background information if available. Output it as a `Business Context` block (why the feature is needed, who has the problem, the outcome); `finalize-prd` builds Background and Purpose from it |
+| **Parent PRD** | For a child PRD, the parent `index.md`: derive IDs from the parent requirement ID plus `_NN` (`FR_006` → `FR_006_01`), not from `001`, and record which parent requirement each one refines |
 
 ### 2. Requirement Extraction
 

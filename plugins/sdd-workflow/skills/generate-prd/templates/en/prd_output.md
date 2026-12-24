@@ -25,16 +25,14 @@ requirements diagram are sections **inside** it — do not report them as separa
 ### Next Steps
 
 1. Review PRD content and adjust as needed
-2. Create the abstract specification and the technical design draft with `/generate-spec` — the next phase
-   after Specify's PRD. Pass the ticket number, because the design draft is written to
-   `${SDD_TASK_PATH}/{ticket-number}/design-draft.md`:
+2. Create the abstract specification with `/generate-spec` — the next phase after Specify's PRD:
 
    ```bash
-   /generate-spec --ticket {ticket-number} {requirements-description}
+   /generate-spec {requirements-description}
    ```
 
-   `--ticket={ticket-number}` is accepted as well. In interactive mode the ticket number is asked for when the
-   flag is omitted; with `--ci` the flag is required and the run aborts without it
+   When you start work on a ticket, create its technical design draft with
+   `/generate-design-draft {feature-name} {ticket-number}` (`--light` for a small change)
 3. Reference PRD requirement IDs in specifications
 
 ### Recommended Manual Verification

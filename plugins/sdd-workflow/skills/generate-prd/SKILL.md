@@ -1,6 +1,6 @@
 ---
 name: generate-prd
-description: "Generates complete PRD document from business requirements. Creates use case diagrams, requirements analysis (UR/FR/NFR), SysML diagrams, and complete PRD file. Use when user mentions PRD, product requirements, feature definition, requirement specification, or starting AI-SDD workflow."
+description: "Generates a PRD (use case diagram, UR/FR/NFR, SysML diagram) from business requirements. Use when starting a feature or the AI-SDD workflow. Not for reviewing an existing PRD."
 argument-hint: "<requirements-description> [--ci] [--amend]"
 license: MIT
 user-invocable: true
@@ -23,7 +23,7 @@ It does not read credentials or any other environment variable.
 | File                                          | Purpose                                  |
 |:----------------------------------------------|:-----------------------------------------|
 | `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` | Resolve `${SDD_*}` environment variables |
-| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md`      | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Update Triggers) |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md`      | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level → 1. Requirement: PRD and Requirements Definition, § Role of Each Document and Abstraction Level → 2. Abstract Specification, § File Naming Convention, § Document Update Triggers) |
 | `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md`   | Check plugin version compatibility       |
 
 **PRD writes are human-directed, not inferred**: This skill's PRD writes (Step 10) are authored directly from the
@@ -95,7 +95,7 @@ This script:
 | File                                  | Purpose                                  |
 |:--------------------------------------|:-----------------------------------------|
 | `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md`    | Resolve `${SDD_*}` environment variables |
-| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md`         | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level, § File Naming Convention, § Document Update Triggers) |
+| `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md`         | Load AI-SDD principles (sections only: § Role of Each Document and Abstraction Level → 1. Requirement: PRD and Requirements Definition, § Role of Each Document and Abstraction Level → 2. Abstract Specification, § File Naming Convention, § Document Update Triggers) |
 | `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md`      | Check plugin version compatibility       |
 | `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_prd.md`                 | PRD front matter schema                  |
 | `${CLAUDE_PLUGIN_ROOT}/shared/references/id_conventions_config.md`            | PRD-level ID format resolution algorithm and defaults (Step 5) |
@@ -144,6 +144,20 @@ Skip this step unless `--amend` is specified.
 4. Note the existing use case diagram's actors/use cases and the existing requirements diagram's nodes/relationships
    — Steps 4–6 add to these, and must never replace, renumber, or restate them.
 
+### Step 3.6: Load Parent PRD (Child PRD Only)
+
+Skip this step unless the target is a child PRD (`{parent}/{feature-name}.md`, Step 10 hierarchical path).
+
+1. Read the parent PRD `${CLAUDE_PROJECT_DIR}/${SDD_REQUIREMENT_PATH}/{parent}/index.md` in full. If it does not exist, stop and report it; do not invent a parent.
+2. Decide which parent requirements (UR / FR / NFR / DC) this feature refines or inherits.
+3. Apply "Additional Rules for Child PRDs" in the PRD template in Steps 5-7: child IDs are the parent ID plus `_NN`
+   (`FR_006` → `FR_006_01`; do not number from `UR_001`), the parent's requirements appear as external reference
+   nodes in the requirements diagram with `derives` / `traces` lines, and a parent-child mapping table is written.
+   Cross-file references pair the file name and ID (`index.md#FR_006`).
+4. Pass the parent text and these decisions to `analyze-requirements` and `finalize-prd`.
+
+That template section is a rule for you; do not copy the section itself into the PRD.
+
 ### Step 4: Generate Use Case Diagram
 
 Generate a Mermaid flowchart representing actors, use cases, and system boundaries. Read the notation from
@@ -170,7 +184,7 @@ Extract structured requirements from the use case diagram and business context.
 
 **Resolve ID conventions** before assigning any ID, per `id_conventions_config.md` § PRD-Level ID Format
 Resolution (default `UR_xxx`, `FR_xxx`, `NFR_xxx`). Use the resolved format consistently for every ID produced
-below and in Step 6.
+below and in Step 6. For a child PRD (Step 3.6), IDs derive from the parent requirement ID instead of starting at `001`.
 
 **Generate three requirement tables:**
 
@@ -224,6 +238,9 @@ Combine all generated sections following the PRD template structure:
 | NFR table                  | 4.3-4.5 Non-Functional         |
 | Priority (MoSCoW)          | 4.6 Priority (MoSCoW)          |
 | Requirements Diagram       | 3.1 Requirements Diagram       |
+| Business context (Step 2)  | Background and Purpose         |
+
+Do not output the template's authoring sections (child PRD rules, section requirement legend, guidelines) into the PRD.
 
 **Language consistency:**
 - Match the PRD template language (English or Japanese)

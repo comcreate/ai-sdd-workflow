@@ -122,14 +122,19 @@ This convention makes it visually clear whether the link target is a file or dir
 
 Before starting any task, determine which phases and deliverables it needs:
 
-| Task Type               | Required Phases                    | Deliverables                                                  |
-|:-------------------------|:------------------------------------|:----------------------------------------------------------------|
-| New Feature (Large)     | Specify → Plan → Tasks → Implement | PRD → spec → design (temporary) → task → adr                    |
-| New Feature (Small)     | Specify → Plan → Tasks → Implement | spec → design (temporary) → task → adr                          |
-| Bug Fix                 | Tasks → Implement                  | task (investigation log) → adr (if a notable decision was made) |
-| Refactoring             | Plan → Tasks → Implement           | design (change plan, temporary) → task → adr                    |
-| Breaking Change         | Specify → Plan → Tasks → Implement | PRD update proposal → spec → design (temporary) → task → adr    |
-| Technical Investigation | Tasks                              | task (investigation results) only                               |
+| Task Type               | Required Phases                               | Deliverables                                                                                                                                                                  |
+|:------------------------|:----------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| New Feature (Large)     | Specify → Plan → Tasks (optional) → Implement | PRD → spec → approved plan (any format; temporary) → task (optional) → adr                                                                                                    |
+| New Feature (Small)     | Specify → Plan → Tasks (optional) → Implement | spec → approved plan (any format; temporary) → task (optional) → adr                                                                                                          |
+| Bug Fix                 | Plan → Tasks (optional) → Implement           | approved plan (target and verification method are enough when only restoring the spec; temporary) → task (investigation log, optional) → adr (if a notable decision was made) |
+| Refactoring             | Plan → Tasks (optional) → Implement           | approved plan (change plan, any format; temporary) → task (optional) → adr                                                                                                    |
+| Breaking Change         | Specify → Plan → Tasks (optional) → Implement | PRD update proposal → spec → approved plan (any format; temporary) → task (optional) → adr                                                                                    |
+| Technical Investigation | Tasks                                         | task (investigation results) only                                                                                                                                             |
+
+**Plan and Tasks are phases, not files**: every implementation needs a plan a human approved, but its form is free. A
+`design-draft.md` and a `tasks.md` are optional. A Bug Fix needs
+at least an agreement on the target and how to verify it. `/implement` records an approved plan that is not a design
+draft in the implementation log. Decisions worth keeping go to `adr/` in every case.
 
 **Task Scale Criteria**:
 

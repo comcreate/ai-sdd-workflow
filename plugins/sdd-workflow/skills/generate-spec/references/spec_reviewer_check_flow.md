@@ -13,7 +13,7 @@ mode, steps 3 and 4 report fix proposals as "not applied (CI)" instead of applyi
    |- Apply approved fixes using Edit tool (main agent)
    |- Report non-applicable fixes to user
    |
-4. Call front-matter-reviewer agent (pass spec/design file path)
+4. Call front-matter-reviewer agent (pass spec file path)
    |- On issue detection: Apply fixes (main agent)
    |
 5. After fix, re-check to verify

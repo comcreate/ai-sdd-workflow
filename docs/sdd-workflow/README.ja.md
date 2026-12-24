@@ -18,23 +18,27 @@ AI駆動仕様駆動開発（AI-SDD）ワークフローを支援する統合 Cl
 |:--------|:-----:|:--------------------------|
 | macOS   |   ✅   | 完全サポート                    |
 | Linux   |   ✅   | 完全サポート                    |
-| Windows |   ❌   | 非対応（下記の代替案を参照）            |
+| Windows |   ⚠️   | ネイティブ: フックは `sh`（Git for Windows）経由で実行。実機では未検証（下記参照） |
 | Python  | 3.7+  | フックスクリプトの実行に必要            |
 | Claude Code | 2.1.199+ | 名前付きスキル引数（`arguments` frontmatter / `$name` 置換）に必要。旧バージョンでは `$name` は置換されず、スキルは引数文字列全体の解釈にフォールバックする |
 
-### Windows の制限事項
+### Windows
 
-このプラグインのフックは `python3` コマンドを bash 経由で実行しており、Windows のネイティブ環境では動作しません。
+フックは `scripts/run-python.sh` 経由で起動します。このスクリプトは `python3`、`python`、`py -3` の順に試し、実際に Python 3 として動く最初のものを使います（Microsoft Store の `python3` スタブは除外します）。フックのコマンドは `sh` で始まるため、ネイティブ Windows では次が必要です。
 
-### Windows ユーザー向けの代替案
-
-1. **WSL (Windows Subsystem for Linux) の使用**（推奨）
-    - WSL2 をインストールし、Linux 環境内で Claude Code を実行
-    - [WSL インストールガイド](https://learn.microsoft.com/ja-jp/windows/wsl/install)
-
-2. **Git Bash の使用**
-    - Git for Windows に含まれる Git Bash で実行可能な場合があります
+1. **Git for Windows**（Claude Code は Git Bash でフックのコマンドを実行します。`sh` が `PATH` にあること）
     - [Git for Windows](https://gitforwindows.org/)
+2. **Python 3.7+**（[python.org](https://www.python.org/downloads/windows/) から導入。`py` ランチャーか `PATH` 上の `python` があれば足ります）
+
+Python 3 が見つからない場合、フックは stderr に `Python 3 not found` を出して何もせず終了します（ツール呼び出しは止まりません）。
+
+> **サポートの位置づけ**: これは試験的な経路で、正式な対応ではありません。PRD と spec では、ネイティブ Windows は引き続き対象外です。
+>
+> **制限**: launcher を通るのはフックだけです。スキル同梱のスクリプト（`/sdd-init`、`/check-spec`、`/generate-spec` など）は今も `python3` を直接呼ぶため、それらには `PATH` 上で動く `python3` が必要です（Microsoft Store のスタブや `py` / `python` だけでは足りません）。
+>
+> **Codex**: 上の `sh` / Git Bash の前提は Claude Code のものです。Codex がネイティブ Windows でフックのコマンドをどのシェルで実行するかは未確認のため、ネイティブ Windows の Codex は未対応です（WSL2 を使ってください）。
+>
+> **状況**: この経路は Windows 実機では未検証です。`scripts/` の開発用スクリプト（CI チェック）と Bend/Lean の laws ツールは引き続き macOS / Linux / WSL のみです。最も確実なのは **WSL2** です: [WSL インストールガイド](https://learn.microsoft.com/ja-jp/windows/wsl/install)
 
 ### Vibe Coding とは？
 
@@ -146,8 +150,8 @@ Claude Code で `/plugin` コマンドを実行し、`sdd-workflow` が表示さ
 | `requirement-analyzer`    | SysML 要件図ベースの分析、要件のトレーサビリティと検証                                |
 | `clarification-assistant` | 仕様明確化支援。9つのカテゴリで要件を分析し、統合提案を出力                                |
 | `readiness-reviewer`      | 実装の前に `tasks.md` を読み取り専用で確認する。実装する側が、tasks.md と参照される文書だけで、設計の判断をせずに始められるか。決まっていない選択、曖昧な完了条件、文書どうしの矛盾、依存の順序、設計の網羅を報告する。`/task-breakdown` が新しい文脈で起動する |
-| `implementer`             | 承認された設計ドラフト・`tasks.md`・そこから参照される文書・コードだけを根拠に、新しい文脈で `tasks.md` を 5 段階の TDD で実装する。最初に設計ドラフトの承認を確かめ、spec の本文は変更せず、判断が要る点では止まって報告する（利用者には質問できない）。`/implement` が起動する |
-| `impl-reviewer`           | 実装を、spec と承認された計画に照らして読み取り専用で確認する。spec ↔ 実装の乖離、リテラル値のずれ、`impl-status` による分類、tasks.md・設計ドラフトにない変更を報告し、確認できなかったものは範囲内とは扱わない。`/check-spec` が新しい文脈で起動する |
+| `implementer`             | 承認された計画（形式は問わない）・`tasks.md`（あれば）・そこから参照される文書・コードだけを根拠に、新しい文脈で 5 段階の TDD で実装する。最初に計画の承認を確かめ、spec の本文は変更せず、判断が要る点では止まって報告する（利用者には質問できない）。`/implement` が起動する |
+| `impl-reviewer`           | 実装を、spec と承認された計画に照らして読み取り専用で確認する。spec ↔ 実装の乖離、リテラル値のずれ、`impl-status` による分類、承認された計画にない変更を報告し、確認できなかったものは範囲内とは扱わない。`/check-spec` と `/run-checklist` が新しい文脈で起動する |
 | `front-matter-reviewer`   | AI-SDD ドキュメントの YAML front matter を検証。フィールド形式、依存方向、ADR のファイル単位 supersede ポインタ、ID 一意性をチェック |
 | `cross-prd-reviewer`      | 複数 PRD 間の整合性をレビュー。カテゴリ境界、用語、スタイル、原則参照網羅性、粒度、疎結合をチェック |
 
@@ -156,15 +160,16 @@ Claude Code で `/plugin` コマンドを実行し、`sdd-workflow` が表示さ
 | スキル                              | 説明                                                           |
 |:---------------------------------|:-------------------------------------------------------------|
 | `/sdd-init`                      | AI-SDD ワークフロー初期化。CLAUDE.md セットアップとテンプレート生成                   |
-| `/generate-spec`                 | 入力から抽象仕様書と技術設計書を生成                                           |
+| `/generate-spec`                 | 入力から抽象仕様書を生成                                                     |
+| `/generate-design-draft`         | チケット着手時に、抽象仕様書からそのチケットの技術設計ドラフトを生成（小さな変更は `--light`） |
 | `/generate-prd`                  | ビジネス要件から完全な PRD（要求仕様書）を生成。ユースケース図・UR/FR/NFR 分析・SysML 要件図を含む   |
 | `/check-spec`                    | 実装コードと抽象仕様書（spec）の整合性をチェックし、不整合を検出                            |
 | `/task-cleanup`                  | 実装完了後の task/ ディレクトリをクリーンアップし、設計判断と却下した代替案を削除前に `adr/{feature-name}.md` へ統合 |
 | `/render-adr-review`             | ADR決定ログを決定・理由・却下した代替案の軸で構造化した一時レビューHTMLとしてレンダリング              |
 | `/migrate-design-to-adr`         | v4.x で永続化された `specification/*_design.md` を `adr/{feature-name}.md` へ移行し（決定のみを持ち込む）、更新が必要な参照を報告 |
-| `/task-breakdown`                | 技術設計ドラフトからタスクを独立にテスト可能な小タスクのリストに分解                          |
+| `/task-breakdown`                | 任意。承認された計画（設計ドラフトなど、形式は問わない）を独立にテスト可能な小タスクのリストに分解 |
 | `/clarify`                       | 仕様を9つのカテゴリでスキャンし、曖昧さを明確化するための質問を生成                           |
-| `/implement`                     | TDD ベースの5フェーズ実装。TaskList で進捗を追跡し、tasks.md に自動マーク             |
+| `/implement`                     | 承認された計画（形式は問わない）から TDD ベースの5フェーズで実装。計画がなければ作り、承認を求める |
 | `/checklist`                     | 仕様書と計画から9カテゴリの品質チェックリストを構造化IDつきで自動生成                         |
 | `/run-checklist`                 | チェックリスト項目をテスト、リンター、セキュリティスキャンで自動検証                           |
 | `/draft-laws`                    | spec から Bend 法則案（`LAWS.bend`）を生成して人の承認に回し、承認後に参照モデルと証明を作成（opt-in の proof ゲート） |
@@ -190,6 +195,7 @@ Claude Code で `/plugin` コマンドを実行し、`sdd-workflow` が表示さ
 | `session-start` | SessionStart | `.sdd-config.json` から設定を読み込み、環境変数を自動設定 |
 | `user-prompt-submit` | UserPromptSubmit | ユーザープロンプト内の Vibe Coding 兆候（曖昧な指示）を検知し、明確化リマインダーを注入 |
 | `pre-tool-use`  | PreToolUse (Write/Edit) | ファイル命名規則に違反する `.sdd/` ドキュメントへの書き込みを拒否し、実装ソースコード編集時に `CONSTITUTION.md` の原則を注入（セッションごとに1回） |
+| `pre-agent-implementer` | PreToolUse (Agent) | チケットの計画に人の承認の記録がないとき、`implementer` エージェントの起動を拒否（Claude Code のみ） |
 | `post-tool-use` | PostToolUse (Write/Edit) | `.sdd/` ドキュメントや対応する仕様書を持つソースファイルを編集した後、ドキュメント整合性チェックを促す（v4 の design doc しか対応しない場合は `adr/` への移行を案内する）。あわせて `.bend` 法則ファイルの編集後に proof ゲートの再実行を、`main.bend` の `# model-of:` に挙げたファイルの編集後に参照モデルの見直しを促す |
 
 **注**: フックはプラグインインストール時に自動的に有効化されます。追加の設定は不要です。
@@ -203,7 +209,7 @@ v5.0.0 以降、技術設計ドラフトとタスクログは `task/{ticket-numb
 
 | スキル                                       | チケット番号の渡し方      | 必須か                                          |
 |:------------------------------------------|:----------------|:---------------------------------------------|
-| `/generate-spec`                          | オプションのみ         | 必須 — 省略時は対話的に解決。`--ci` モードでは指定必須              |
+| `/generate-design-draft`                  | 第2位置引数、またはオプション | 必須 — 省略時は対話的に解決。`--ci` モードでは指定必須              |
 | `/plan-refactor`                          | オプションのみ         | 必須 — 省略時は対話的に解決。`--ci` モードでは指定必須              |
 | `/task-breakdown`                         | 第2位置引数、またはオプション | 必須 — フォールバックなし                               |
 | `/implement`・`/checklist`・`/run-checklist` | 第2位置引数、またはオプション | 任意 — 省略時は feature 名がタスクディレクトリ名として使われる         |
@@ -222,7 +228,8 @@ v5.0.0 以降、技術設計ドラフトとタスクログは `task/{ticket-numb
 GitHub や JIRA などのトラッカーに対して検証されることはないため、安定した識別子であれば何でも使えます:
 
 ```
-/generate-spec ユーザー認証機能 --ticket user-auth
+/generate-spec ユーザー認証機能
+/generate-design-draft user-auth user-auth
 /task-breakdown user-auth user-auth
 /implement user-auth
 ```
@@ -277,7 +284,7 @@ GitHub や JIRA などのトラッカーに対して検証されることはな�
 `/check-spec` 自身は、入力を集めて報告をまとめるだけです。比較は、読み取り専用の `impl-reviewer` エージェントが、毎回新しい
 サブエージェントとして行います。このエージェントが見るのは、spec・コード・変更一覧・差分で、実装したときの会話は見ません。スクリプト
 （`collect-changes.py`）が、実装ログに記録した開始時点のコミットからの変更を `.sdd/.cache/check-spec/` に書き出し、レビューの直前に照合します。
-照合に通らないとき、または開始時点のコミットや計画（tasks.md・設計ドラフト）が見つからないときは、報告は**確認できなかった**と書き、
+照合に通らないとき、または開始時点のコミットや計画（設計ドラフト、または実装ログに承認つきで記録した計画）が見つからないときは、報告は**確認できなかった**と書き、
 変更を計画の範囲内とは扱いません（`--ci` ではエラー終了）。チケットも実装ログもまったくない場合（`/task-cleanup` のあとなど、実装中ではない）は、
 計画の確認は**対象なし**と報告し、`--ci` でもエラーにしません。
 
@@ -296,7 +303,7 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 ```
 
 `tasks.md` を保存したあと、このスキルは読み取り専用の `readiness-reviewer` エージェントを新しいサブエージェントとして起動します。
-渡すのは `tasks.md` と設計ドラフトのパスだけで、実装する側が設計の判断をせずに始められるかを確かめます。対話では指摘を見せて、
+渡すのは `tasks.md` のパスと、あれば設計ドラフトのパスだけで、実装する側が設計の判断をせずに始められるかを確かめます。対話では指摘を見せて、
 採用した修正だけを適用します。`--ci` では何も適用せず「未適用（CI）」として並べ、サブエージェントを起動できないときはエラー終了します。
 
 #### タスククリーンアップ
@@ -328,12 +335,24 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 /implement user-auth TICKET-123
 ```
 
-5つのフェーズ（Setup→Tests→Core→Integration→Polish）で実装を実行し、tasks.md に進捗を自動マークします。
+人が承認した計画から、5つのフェーズ（Setup→Tests→Core→Integration→Polish）で実装します。計画の形式は問いません。
+`design-draft.md` と `tasks.md` は任意です。
 
-`/implement` 自身は、前提の確認、設計ドラフトの `status` が `approved`（人間が承認する）であることの確認（`draft` / `review` のときは、いま承認するかを尋ね、あなたの答えだけが `approved` にする。承認しなければ、何も変えずに止まる。`--ci` では、尋ねずにエラー終了する。それ以外のときは止まり、`--ci` ではエラー終了する）、
-実装ログへの開始時点のコミットの記録、`implementer` エージェントの新しいサブエージェントとしての起動、停止点の中継だけを行います。
-エージェントは、設計ドラフト・`tasks.md`・そこから参照される文書・コードだけを根拠に、新しい文脈で実装します。利用者には質問できないので、仕様の曖昧、
+1. **計画を探す**: チケットの設計ドラフト、次に、実装ログに記録済みの計画や会話で合意した計画を使います。どれもなければ、
+   `/implement` が変更の大きさに合わせて、短い計画か設計ドラフトを作ります。
+2. **承認を得る**: すでにはっきり承認した計画は、もう一度聞きません。まだなら、承認する・直す・やめるを尋ね、承認されたら同じ実行の中で
+   実装まで進みます。承認しなければ、コードは変えません。`--ci` では尋ねず、承認の記録がなければエラー終了します。
+3. **記録する**: 設計ドラフトを使わない計画は、承認と一緒に実装ログ（`task/{チケット番号}/implementation_progress.md`）に書きます。
+   `implementer` エージェントと `/check-spec` は、それを読みます。
+
+承認は機械的にも確かめます。開始の前にスクリプト `plan_check.py` を実行し、Claude Code では `pre-agent-implementer` フックが、承認の記録がない
+`implementer` の起動を拒否します。確かめるのは承認の記録があることまでで、本当に人が承認したかは分かりません。Codex にはこのフックがなく、
+スキルがスクリプトを実行するだけです。
+
+そのあと `/implement` は、開始時点のコミットの記録、`implementer` エージェントの新しいサブエージェントとしての起動、停止点の中継を行います。
+エージェントは、計画・`tasks.md`（あれば）・そこから参照される文書・コードだけを根拠に、新しい文脈で実装します。利用者には質問できないので、仕様の曖昧、
 計画に載っていない仕様とのずれ、失敗が続くテストでは、止まって報告します。答えは実装ログの「停止点と判断」に書かれ、新しい `implementer` が `--continue` で再開します。
+進み具合は `tasks.md` にマークし、なければ実装ログに書きます。
 
 #### 品質チェックリスト生成
 
@@ -352,6 +371,7 @@ CONSTITUTION.md 準拠、必須セクションの網羅性、曖昧な記述の�
 ```
 
 検証コマンド（テスト、リンター、セキュリティスキャン）を自動実行し、結果をチェックリストに記録します。
+spec の節・要件 ID に結びつく仕様整合性の項目（`CHK-2xx`。`CHK-205` を除く）は `impl-reviewer` エージェントが判定し、結びつけられない項目は手動確認用に未チェックのまま残します。
 このスキルは、実装した人の会話を引き継がない**fork した文脈**で動くので、合格は、ツールの結果と文書から決まり、「テストは通した」という申告では決まりません。
 fork した文脈を作れないときは、現在の会話の中では検証せず、実行しなかったと報告します（`--ci` ではエラー終了）。必須の引数が足りないときもエラーです（fork したスキルは質問できません）。
 
@@ -389,10 +409,11 @@ fork した文脈を作れないときは、現在の会話の中では検証せ
 
 → `.sdd/requirement/user-auth.md` が生成されます。
 
-#### Step 3: 仕様書と設計書の生成
+#### Step 3: 仕様書の生成、続いて設計ドラフトの生成
 
 ```
-/generate-spec user-auth --ticket TICKET-123
+/generate-spec user-auth
+/generate-design-draft user-auth TICKET-123
 ```
 
 → `.sdd/specification/user-auth_spec.md` が生成され、`.sdd/task/TICKET-123/design-draft.md` に
@@ -406,7 +427,7 @@ fork した文脈を作れないときは、現在の会話の中では検証せ
 
 9つのカテゴリで仕様をスキャンし、不明確な点について質問を生成します。回答は仕様書に自動統合されます。
 
-#### Step 5: タスク分解
+#### Step 5: タスク分解（任意）
 
 ```
 /task-breakdown user-auth TICKET-123
@@ -497,7 +518,8 @@ fork した文脈を作れないときは、現在の会話の中では検証せ
    （追記専用）に永続化されます
 3. **`/generate-spec` にチケット番号が必要になりました。** 設計ドラフトのパスが `specification/` ではなく
    `task/{ticket-number}/` 配下になったため、`--ticket <番号>`（または `--ticket=<番号>`）を指定するか、
-   対話的に解決してください
+   対話的に解決してください。**v5.5.0 で置き換え済み:** `/generate-spec` は `--ticket` を取らなくなり、
+   設計ドラフトは `/generate-design-draft {feature} {ticket}` で生成します
 4. **`/check-spec` の比較基準が設計書から仕様書に変わりました。** `specification/` 配下の仕様書が第一級の
    比較基準となり、設計ドラフトは仕様書で表現できない情報（モジュール構成・技術スタック）を補う**任意の
    補助入力**としてのみ使われます。実装完了後にドラフトが存在しないのは正常な状態であり、不整合として
@@ -533,7 +555,7 @@ fork した文脈を作れないときは、現在の会話の中では検証せ
 
 該当ファイルが存在する場合、`session-start` フックが `.sdd/MIGRATION_PENDING.md` を書き出し、対象ファイル
 （パス順に先頭10件と、残りの件数）を一覧化してこの節を参照するよう案内します。この一覧は
-**`.sdd/UPDATE_REQUIRED.md` とは独立**しています。`UPDATE_REQUIRED.md` は `CLAUDE.md` が古いことだけを
+**`.sdd/UPDATE_REQUIRED.md` とは独立**しています。`UPDATE_REQUIRED.md`（Codex では `UPDATE_REQUIRED_CODEX.md`。`/sdd-init` が消すのは実行したクライアントの方だけ）は `CLAUDE.md` が古いことだけを
 報告するファイルで、`/sdd-init` を実行すると削除されますが、`MIGRATION_PENDING.md` はそのまま残ります。
 該当ファイルが1件でも残っている限りセッション開始ごとに書き直され、0件になると自動的に削除されるため、
 一覧が消えることなく自分のペースで移行を進められます。生成ファイルなので、直接編集しても次のセッションで
@@ -595,6 +617,32 @@ fork した文脈を作れないときは、現在の会話の中では検証せ
 
 `adr/` のフィールド・フォーマットの全体は `AI-SDD-PRINCIPLES.md` の「Architecture Decision Record」節を
 参照してください。
+
+## v5.4.x 以前からの移行
+
+### v5.5.0 での変更
+
+1. **`/generate-spec` が設計ドラフトを生成しなくなった。** Phase 2（設計ドラフトの生成）・
+   `--ticket`・設計ドラフトのテンプレート・`--ci` での設計書の常時生成が `/generate-spec` から
+   取り除かれた。旧挙動の移行期間は設けない。
+2. **新スキル `/generate-design-draft` が設計ドラフトを生成する。** チケットに着手するときに
+   `/generate-design-draft {機能名} {チケット番号}` を実行すると、
+   `task/{チケット番号}/design-draft.md` を `status: draft` で作り、人が承認する。
+3. **`/implement` は、承認された計画があれば形式を問わず始められる。** `design-draft.md` と `tasks.md` は
+   任意になった。設計ドラフトがないときは、承認された計画を実装ログに記録する。承認そのものは今までどおり必要。
+   承認済みの設計ドラフトと `tasks.md` がある場合の動きは変わらない。
+   v4.x の永続 `*_design.md` を計画として進めているチケットでは、その文書を `status: approved` にし、`tasks.md` か
+   実装ログで名指しする（`depends-on` に ID、または本文にパス）。そうしないと `/check-spec` は `plan-missing` を報告する。
+
+### 移行手順
+
+1. `/sdd-init`（Codex は `/sdd-init --codex`）を再実行し、プロジェクトの `CLAUDE.md` /
+   `AGENTS.md` の AI-SDD Instructions のバージョンを更新する。省略すると、session-start
+   フックが毎回 `.sdd/UPDATE_REQUIRED.md`（Codex は `.sdd/UPDATE_REQUIRED_CODEX.md`）を書き出す。
+2. `/generate-spec ... --ticket N` の使用箇所を `/generate-spec ...` の後に
+   `/generate-design-draft {機能名} N` を実行する形に変える。非対話・CI では `--ci` を付ける
+   （既存のドラフトは確認なしで上書きされる点に注意）。
+3. CI の `/generate-spec --ci` はチケット番号が不要になり、ドラフトも書かない。
 
 ## Bend 証明ゲート（opt-in）
 
@@ -660,7 +708,7 @@ laws-status: "approved"          # none | drafted | approved | proven
 （FAIL > TIMEOUT > TOOL_NOT_FOUND > SKIPPED > PASS）を記録します。`bend` は常に `BEND_NO_TELEMETRY=1` で起動し、
 `import Base` と法則ディレクトリ内の `.bend` への別名付き相対 import（Bend が要求する `import ./main.bend as Model` の形）だけを許可します（別名のないローカル import を含むそれ以外は `bend` 起動前に FAIL）。
 オプション: `--verdict`（Lean での再検査。使えなければ `verdict: "unavailable"` でフォールバック）、`--timeout`。
-承認済みのディレクトリでは、法則の `# source:` の節ハッシュが現在の spec と一致しないとき、非ブロッキングの `warnings` 配列（`source_drift` / `source_invalid`）が付き、`CHK-205` に併記されます（判定は変わりません）。`laws:` を持つ spec を編集すると `post-tool-use` フックが再抽出を促します。
+承認済みのディレクトリでは、法則の `# source:` の節ハッシュが現在の spec と一致しないとき、非ブロッキングの `warnings` 配列（`source_drift` / `source_invalid`）が付き、`CHK-205` に併記されます（判定は変わりません）。`laws:` を持つ spec を編集して法則が spec と合わなくなると、`post-tool-use` フックが再抽出を促します。
 `.sdd-config.json` のキー: `directories.laws`、`proof.timeout_seconds`、`proof.verdict`。
 macOS / Linux のみ（Windows は WSL 経由）。Bend v2.0.37 で検証済み、Lean での再検査には Lean v4.34.0 が必要です。
 
@@ -693,6 +741,7 @@ macOS / Linux のみ（Windows は WSL 経由）。Bend v2.0.37 で検証済み�
 | `session-start` | SessionStart | `.sdd-config.json` から設定を読み込み、環境変数を設定 |
 | `user-prompt-submit` | UserPromptSubmit | ユーザープロンプト内の Vibe Coding 兆候（曖昧な指示）を検知し、明確化リマインダーを注入 |
 | `pre-tool-use`  | PreToolUse (Write/Edit) | ファイル命名規則に違反する `.sdd/` ドキュメントへの書き込みを拒否し、実装ソースコード編集時に `CONSTITUTION.md` の原則を注入（セッションごとに1回） |
+| `pre-agent-implementer` | PreToolUse (Agent) | チケットの計画に人の承認の記録がないとき、`implementer` エージェントの起動を拒否（Claude Code のみ） |
 | `post-tool-use` | PostToolUse (Write/Edit) | `.sdd/` ドキュメントや対応する仕様書を持つソースファイルを編集した後、ドキュメント整合性チェックを促す（v4 の design doc しか対応しない場合は `adr/` への移行を案内する）。あわせて `.bend` 法則ファイルの編集後に proof ゲートの再実行を、`main.bend` の `# model-of:` に挙げたファイルの編集後に参照モデルの見直しを促す |
 
 ### 設定される環境変数
@@ -741,14 +790,16 @@ claude --debug
 | それ以外すべて                                                                   | 事前承認しない                                                              | Claude Code が確認を求める |
 
 「それ以外すべて」には、上記パス外への書き込み、任意のシェルコマンド、削除コマンド `git rm` / `rm`、
-直接実行するテスト・リンターが含まれます。`/task-cleanup` は `Bash` を**一切事前承認していません**。
-そのため `git ls-files` と `git rm` / `rm` による削除を含め、実行するコマンドごとに確認が入ります。`/implement` が事前承認するのは、
-読むだけの `git rev-parse` と `git status`（開始時点のコミットと、開始前から未コミットだった変更の記録用）の 2 つだけで、`implementer` が
+直接実行するテスト・リンターが含まれます。`/task-cleanup` が事前承認するのは、同梱スクリプト 2 本
+（削除はしない `delete-plan.py` と `verify-adr.py`）だけです。`git rm` / `rm` による削除には、毎回確認が入ります。`/implement` が事前承認するのは、
+承認された計画の記録を確かめる読み取り専用の同梱スクリプト `plan_check.py` と、読むだけの `git rev-parse`・`git status`（開始時点のコミットと、開始前から未コミットだった変更の記録用）だけで、`implementer` が
 テストやリンターのために実行するコマンドは、スキルでは事前承認しません。
 これらの削除の前に、`/task-cleanup` は対象が task ルート直下の単一チケットディレクトリであることを検証し、
 確認画面に解決済みのパスを表示します。
 
 ### プロジェクト側のコマンドを実行する事前承認済みスクリプト
+
+`/run-checklist` は `Agent` ツールも事前承認します。仕様整合性チェックのために、読み取り専用の `impl-reviewer`（読み取り専用のツールだけ。ファイルの編集もコマンド実行もできない）を起動するためだけです。
 
 「同梱ヘルパースクリプトの実行」の行には注意が必要です。これらのスクリプトのうち1本は自己完結していません。
 `/run-checklist` は次を事前承認しています:
@@ -779,9 +830,8 @@ Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/run-checklist/scripts/run-verificatio
 コマンドごとに確認したい場合は `/run-checklist` を使わず、テスト・リンター・監査コマンドを自分で実行して
 `task/{ticket-number}/checklist.md` の項目を手でチェックしてください。
 
-同梱ヘルパースクリプト10本（`find-spec-docs.py`・`validate-files.py`・`prepare-prd.py`・`prepare-spec.py`・
-`find-implementation-files.py`・`scan-existing-docs.py`・`scan-documents.py`・`run-verification.py`・
-`init-structure.py`・`update-claude-md.py`）のうち、別プロセスを起動するのは `run-verification.py` だけです。
+同梱ヘルパースクリプトのうち、プロジェクトのコマンドを実行するのは `run-verification.py` だけです。
+ほかのスクリプトが起動する別プロセスは、リポジトリの状態を読むための `git` だけです。
 
 ### 権限確認を減らす
 
@@ -794,7 +844,6 @@ Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/run-checklist/scripts/run-verificatio
     "allow": [
       "Edit(.sdd/**)",
       "Bash(npm test:*)",
-      "Bash(git ls-files:*)",
       "Bash(git rm:*)",
       "Bash(rm:*)"
     ]
@@ -802,7 +851,7 @@ Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/run-checklist/scripts/run-verificatio
 }
 ```
 
-最後の3つは `/task-cleanup` の step 9 に対応します。step 9 は `git ls-files` で追跡状態を判定し、追跡されて
+最後の2つは `/task-cleanup` の step 9 に対応します。step 9 は、対象が git に追跡されて
 いれば `git rm`、未追跡なら `rm` で削除します。`Bash(rm:*)` は**あらゆる** `rm` を許可するため、それが許容
 できる場合にのみ追加してください。
 
@@ -1006,7 +1055,7 @@ sdd-workflow/
 │   ├── clarification-assistant.md # 仕様明確化アシスタント
 │   ├── front-matter-reviewer.md   # YAML front matter検証エージェント
 │   ├── implementer.md             # 実装エージェント（新しい文脈。implement が起動）
-│   ├── impl-reviewer.md           # 実装レビューエージェント（読み取り専用。check-spec が起動）
+│   ├── impl-reviewer.md           # 実装レビューエージェント（読み取り専用。check-spec と run-checklist が起動）
 │   ├── readiness-reviewer.md      # タスクの実装準備レビューエージェント（読み取り専用。task-breakdown が起動）
 │   └── cross-prd-reviewer.md      # PRD横断整合レビューエージェント
 ├── shared/                        # スキル・エージェント共通のサポートファイル
@@ -1020,7 +1069,8 @@ sdd-workflow/
 │   ├── sdd-init/                  # AI-SDDワークフロー初期化
 │   ├── constitution/              # プロジェクト憲章管理
 │   ├── constitution-validate/     # 憲章への準拠の検証（fork した文脈。/constitution validate が呼ぶ）
-│   ├── generate-spec/             # 仕様書/設計書生成
+│   ├── generate-spec/             # 仕様書生成
+│   ├── generate-design-draft/     # チケットの設計ドラフト生成
 │   ├── generate-prd/              # PRD生成
 │   ├── check-spec/                # 整合性チェック
 │   ├── task-breakdown/            # タスク分解
@@ -1057,13 +1107,16 @@ sdd-workflow/
 ├── hooks/
 │   └── hooks.json                 # フック設定
 ├── scripts/
+│   ├── run-python.sh              # フックの起動スクリプト（Python 3 を探す）
 │   ├── session-start.py           # セッション開始時の初期化スクリプト
 │   ├── user-prompt-submit.py      # Vibe Coding兆候検知
 │   ├── pre-tool-use.py            # .sdd/ ファイル命名規則検証・CONSTITUTION原則注入
+│   ├── pre-agent-implementer.py   # 承認された計画がない implementer の起動を拒否
 │   ├── post-tool-use.py           # ドキュメント更新漏れ検知
 │   ├── sdd_index.py               # .sdd/ ドキュメントの構造化インデックス生成
 │   ├── hook_common.py             # 共有: stdin/stdout・パス解決・.sdd-config読込
 │   ├── fm_parser.py               # 共有: front matter 検出・パース
+│   ├── plan_check.py              # 共有: チケットに承認された計画の記録があるか
 │   ├── laws_header.py             # 共有: Bend 法則ファイル規約の解析（証明ゲート）
 │   ├── naming.py                  # 共有: 命名規則検証・ドキュメント種別判定
 │   ├── doc_walker.py              # 共有: 対象ドキュメント走査・design doc探索

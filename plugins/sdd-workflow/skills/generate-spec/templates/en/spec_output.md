@@ -1,16 +1,12 @@
-## Specification & Design Doc Generation Complete
+## Specification Generation Complete
 
 ### Generated Files
 
 - [x] `${SDD_SPECIFICATION_PATH}/[{parent}/]{feature}_spec.md` (Abstract Specification, persistent)
-- [x] `${SDD_TASK_PATH}/{ticket-number}/design-draft.md` (Technical Design Doc draft, temporary — deleted after
-  implementation, once its key decisions are appended to `${SDD_ADR_PATH}/{feature}.md`)
 
-※ For hierarchical structure, parent features use `index_spec.md`. The design draft is ticket-scoped, so its
-path is the same in both structures
+※ For hierarchical structure, parent features use `index_spec.md`
 
-※ List only the files actually written. If Design Doc generation was skipped (see "Skip Design Doc Generation"),
-remove that line and state why it was skipped
+※ List only the files actually written
 
 ### CONSTITUTION.md Compliance Check Results
 
@@ -23,25 +19,11 @@ remove that line and state why it was skipped
 | Development Principles  | 🟢 Compliant |
 | Technical Constraints   | 🟢 Compliant |
 
-#### design Check Results
-
-| Principle Category      | Status       |
-|:------------------------|:-------------|
-| Business Principles     | 🟢 Compliant |
-| Architecture Principles | 🟢 Compliant |
-| Development Principles  | 🟢 Compliant |
-| Technical Constraints   | 🟢 Compliant |
-
-**Fix proposals applied**: {count} items
-**Requires discussion**: {count} items (see details above)
-
 ### Next Steps
 
-1. Review generated specification & design draft content
-2. Break down into tasks with `/task-breakdown {feature} {ticket-number}`
-3. Verify clarity with `/clarify` before starting implementation
-4. After implementation, `/task-cleanup {ticket-number}` appends the key decisions to
-   `${SDD_ADR_PATH}/{feature}.md` and deletes the draft
+1. Review generated specification content
+2. Verify clarity with `/clarify` before starting implementation
+3. When you start work on a ticket, run `/implement {feature} {ticket-number}`: it uses the plan you approved, or makes one and asks for your approval. To write the design first, create a design draft with `/generate-design-draft {feature} {ticket-number}` (add `--light` for a small change). `/task-breakdown {feature} {ticket-number}` splits an approved plan into tasks when you want a task list
 
 ### Recommended Manual Verification
 

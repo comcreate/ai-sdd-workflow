@@ -6,14 +6,14 @@
 /implement {feature-name} {ticket-number}
 /implement {feature-name} --ticket {ticket-number}
 /implement {feature-name} --ticket={ticket-number}
-/implement {feature-name}  # ticket-number omitted: reads task/{feature-name}/tasks.md
+/implement {feature-name}  # ticket-number omitted: uses task/{feature-name}/
 ```
 
 The ticket number can be given positionally or as a flag; `--ticket <number>` and `--ticket=<number>` are
 accepted and mean the same thing. When it is omitted, `{feature-name}` is used as the task directory name, so
-the task list is read from `${SDD_TASK_PATH}/{feature-name}/tasks.md`. State the resolved path in the output,
-and if no `tasks.md` is there, report the path, that the omitted ticket-number caused it, and the two ways
-forward (re-run with the ticket number, or run `/task-breakdown {feature-name} {ticket-number}` first).
+the plan and the implementation log are under `${SDD_TASK_PATH}/{feature-name}/`. State the resolved path in the
+output. When neither a design draft nor a recorded plan is there, `/implement` looks for a plan in the
+conversation and otherwise makes one; say then that the ticket number was omitted, in case another ticket was meant.
 
 ## Input Examples
 

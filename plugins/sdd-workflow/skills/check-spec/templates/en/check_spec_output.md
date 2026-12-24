@@ -140,7 +140,8 @@ the value that matches reality. A 🔵 Expected row needs no action.
 Copied from the `impl-reviewer` report (judged once, not per spec):
 
 - **Status**: ✅ Confirmed / ➖ Not applicable (no ticket and no implementation log: not checked, not an error) / ⚪ Could not be confirmed (`reason`: `base-missing` / `plan-missing` / `head-changed` / `worktree-changed` / `script-failure` (the script that writes the change list failed) / `meta.json missing`)
-- **Outside the plan**: {files with no counterpart in tasks.md / the design draft}
+- **Documents not counted as the plan**: {paths and reasons from `plan_excluded`, or "None"}
+- **Outside the plan**: {files with no counterpart in the approved plan}
 - **Plan documents / implementation log updates**: {paths} (not outside the plan)
 - **Uncommitted at start**: {paths} (a human decides)
 - **Could not be confirmed (diff truncated)**: {paths or ranges}
@@ -164,7 +165,7 @@ adr ↔ implementation drift is not detected (see the adr row of the summary). R
 
 ### Next Actions
 
-1. Fix mismatches:
+1. Fix mismatches (when the fix is made in the code, add it to the plan and get the plan approved again first):
     - Update `src/models/user.ts:10` type definition
 2. Address regressions (🔴 Unimplemented):
     - Restore Password Reset API, or correct its spec `impl-status`

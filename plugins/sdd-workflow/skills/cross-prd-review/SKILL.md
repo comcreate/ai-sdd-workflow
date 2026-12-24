@@ -1,6 +1,6 @@
 ---
 name: cross-prd-review
-description: "Seven cross-PRD consistency perspectives (category boundaries, terminology, structure/notation, principle reference coverage, front matter labeling, granularity, coupling) plus project-specific document rules applied only when CONSTITUTION.md adopts them, review procedure, severity classification, fix proposal rules and output format. Preloaded by the cross-prd-reviewer agent through its skills field; not invoked directly."
+description: "Cross-PRD consistency review perspectives and report format, preloaded by the cross-prd-reviewer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep

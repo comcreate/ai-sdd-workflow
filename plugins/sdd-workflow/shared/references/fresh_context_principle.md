@@ -37,7 +37,7 @@ for the user, never the default.
 | The input carries the author's rationale or conversation excerpts as evidence | Stop and ask the caller to pass only paths      |
 | The agent was resumed on top of a previous run of itself for the same target | Stop and ask the caller to start a new run (`implementer` is the one exception: `--continue` starts a **new** run that reads the recorded answers) |
 | The caller cannot start a new agent context or a forked skill                | Stop and report that the work was not run       |
-| `implementer` only: the design draft's `status` is not `approved` (or it has no front matter) | Change nothing and report the value found |
+| `implementer` only: the plan's approval is not on record (`approved_plan.md`) | Change nothing and report the value found |
 
 ## Stop Report
 

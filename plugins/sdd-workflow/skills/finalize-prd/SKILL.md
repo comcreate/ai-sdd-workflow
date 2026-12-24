@@ -105,7 +105,18 @@ Map input artifacts to template sections:
 | NFR table            | 4.3-4.5 Non-Functional         | Performance, interface, constraints |
 | Priority (MoSCoW)    | 4.6 Priority (MoSCoW)          | One Must/Should/Could/Won't per requirement |
 | Requirements diagram | 3.1 Requirements Diagram       | Overall SysML diagram               |
+| Business Context (from analyze-requirements; else the feature's reason in the input) | Background and Purpose | Why the feature is needed and the outcome; state it in the PRD's own words. Never leave the section empty; if no context was given, report it as missing |
+| Parent PRD text (child PRD only) | Requirements diagram, mapping table | See Rule 2a |
 | Relationships        | (within diagram)               | Contains, derives, traces           |
+
+### 2a. Child PRD
+
+When the input carries a parent PRD (`index.md`), follow "Additional Rules for Child PRDs" in the template:
+
+- Child IDs are the refined parent ID plus `_NN` (`FR_006` → `FR_006_01`); never renumber from `UR_001`.
+- Add the parent's UR / NFR / DC as external reference nodes in the requirements diagram, with `derives` / `traces` lines.
+- Add the parent-child mapping table (child requirement, `index.md#ID`, relation).
+- Keep every required section; content identical to the parent may be one line "inherits UR_00x of the parent PRD".
 
 ### 3. Section Markers
 
@@ -230,6 +241,8 @@ Before returning output, verify:
 ### PRD Finalization
 
 - Remove `<MUST>`, `<RECOMMENDED>`, `<OPTIONAL>` markers from final output
+- Do not output the template's authoring sections (Additional Rules for Child PRDs, Section Requirement Legend, Guidelines) into the PRD; only their results appear
+- Judge technical detail by content with the two tests of `prd-review` §4 (visible to the user / does not pin down one way), not by a word list
 - Add glossary entries for any domain-specific terms
 - Include out of scope section even if empty (prevents scope creep)
 - Ensure all requirements have verification methods specified

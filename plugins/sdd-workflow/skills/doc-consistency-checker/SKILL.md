@@ -1,6 +1,6 @@
 ---
 name: doc-consistency-checker
-description: "Automatically executed during document updates or before implementation to check consistency between PRD ↔ *_spec.md ↔ adr/*.md. Detects missing requirement ID (UR/FR/NFR) references, data model mismatches, API definition discrepancies, terminology inconsistencies, PRD-contradicting spec changes, documents with a stale or absent sdd-version generation, and ensures traceability between documents."
+description: "Checks PRD ↔ *_spec.md ↔ adr/*.md consistency (requirement IDs, data model, API, terms, sdd-version) when documents change or before implementation. Not for code-vs-spec checks (use check-spec)."
 argument-hint: "[feature-name]"
 license: MIT
 user-invocable: false

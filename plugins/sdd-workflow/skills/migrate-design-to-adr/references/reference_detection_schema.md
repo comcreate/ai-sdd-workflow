@@ -62,7 +62,7 @@
 
 Never reported:
 
-- `AI-SDD-PRINCIPLES.md`, `MIGRATION_PENDING.md`, `UPDATE_REQUIRED.md` - generated files
+- `AI-SDD-PRINCIPLES.md`, `MIGRATION_PENDING.md`, `UPDATE_REQUIRED.md`, `UPDATE_REQUIRED_CODEX.md` - generated files
 - `CHANGELOG.md` - historical record
 - Anything under `.cache/` - regenerated every session
 - The target `*_design.md` itself (its own `id` and name are not references to it)

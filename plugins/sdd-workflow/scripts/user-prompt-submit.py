@@ -17,7 +17,9 @@ from hook_common import (  # noqa: E402
     emit_additional_context,
     get_project_root,
     read_stdin_json,
+    resolve_lang_and_root,
     resolve_project_root,
+    run_failopen,
 )
 
 # (label, regex) pairs based on the vibe-detector skill detection patterns
@@ -42,6 +44,28 @@ def detect_vague_expressions(prompt: str) -> list:
     return matched
 
 
+def build_context(matched: list, *, lang: str, codex: bool = False) -> str:
+    """Build the injected context in EN or JA (matched strings are kept as-is)."""
+    findings = "\n".join(f"- {item}" for item in matched)
+    if lang == "ja":
+        header = "[AI-SDD] ユーザーの指示に Vibe Coding の兆候（曖昧な表現）を検知しました:"
+        guidance = (
+            "実装前に sdd-workflow:vibe-detector スキルを読み、ユーザーの指示を評価してください。"
+            if codex else
+            "他の作業より先に、Skill ツールで skill \"sdd-workflow:vibe-detector\" を"
+            "ユーザーの指示を引数にして呼び出し、実装前にそのリスク検出レポートを出力してください。"
+        )
+    else:
+        header = "[AI-SDD] Potential Vibe Coding signals detected in the user prompt:"
+        guidance = (
+            "Before implementing, read the sdd-workflow:vibe-detector skill and evaluate the user's instruction."
+            if codex else
+            "Before doing anything else, invoke the Skill tool with skill \"sdd-workflow:vibe-detector\" "
+            "and the user prompt as its argument, and output its risk report before implementing."
+        )
+    return f"{header}\n{findings}\n{guidance}"
+
+
 def main(*, codex: bool = False) -> None:
     payload = read_stdin_json()
     if codex:
@@ -57,21 +81,16 @@ def main(*, codex: bool = False) -> None:
     if not matched:
         return
 
-    findings = "\n".join(f"- {item}" for item in matched)
-    guidance = (
-        "実装前に sdd-workflow:vibe-detector スキルを読み、ユーザーの指示を評価してください。"
-        if codex else
-        "Before doing anything else, invoke the Skill tool with skill \"sdd-workflow:vibe-detector\" "
-        "and the user prompt as its argument, and output its risk report before implementing."
-    )
+    project_root = resolve_project_root(cwd=get_project_root(payload))
+    lang, _ = resolve_lang_and_root(Path(project_root))
     emit_additional_context(
         "UserPromptSubmit",
-        "[AI-SDD] Potential Vibe Coding signals detected in the user prompt:\n"
-        f"{findings}\n{guidance}",
+        build_context(matched, lang=lang, codex=codex),
     )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--codex", action="store_true")
-    main(codex=parser.parse_args().codex)
+    args = parser.parse_args()
+    run_failopen(lambda: main(codex=args.codex), "user-prompt-submit")

@@ -1,6 +1,6 @@
 # Ambiguity Assessment Criteria
 
-Single place for the criteria used to judge ambiguity. Consumers (`vibe-detector`, and the skills that follow its risk wording) reference this file instead of restating the criteria. The risk table in `vibe-detector/SKILL.md` is a summary; this file is the canonical, detailed definition.
+Single place for the criteria used to judge ambiguity. Consumers (`vibe-detector`, `prd-review`, and the skills that follow its risk wording) reference this file instead of restating the criteria. The risk table in `vibe-detector/SKILL.md` is a summary; this file is the canonical, detailed definition.
 
 All ratios here are **guidance**, not fixed cut-offs. Marks are judged per requirement; the overall High/Medium/Low is fixed by Section 2.
 

@@ -21,6 +21,20 @@ tags: []
 
 ---
 
+## Approved Plan
+
+> Only when the plan is not a design draft; otherwise leave this section out. Written by `/implement` (the caller) after
+> the person approved the plan. `plan_check.py` reads it, so keep the labels, the shape and the two marker lines. When
+> the plan changes, replace the text and add one approval line; keep the earlier lines.
+
+- YYYY-MM-DD approved: {the answer to the question, or a quotation of the person's words taken as the approval}
+
+<!-- plan:start -->
+{The plan's text, unchanged: target, scope of change, how to verify, design decisions}
+<!-- plan:end -->
+
+---
+
 ## Start Record
 
 > Written by `/implement` (the caller) when the run starts, once. `/check-spec` reads it to find what changed since
@@ -28,8 +42,8 @@ tags: []
 > rewrites it.
 
 - Start commit: `{git rev-parse HEAD}`
-- Design draft `status`: `approved` (checked on: YYYY-MM-DD; when the person approved it at the start of this run, add "approved by the person's answer at the start, was `{draft|review}`")
-- Design draft `updated`: `YYYY-MM-DD`
+- Design draft `status`: `approved` (checked on: YYYY-MM-DD; when the person approved it at the start of this run, add "approved by the person's answer at the start, was `{draft|review}`". Without a design draft: "none", with the plan recorded in "Approved Plan" above. With a v4.x `_design.md`: its status, and its path here)
+- Design draft `updated`: `YYYY-MM-DD` ("none" without a design draft)
 - Checked by (caller): `/implement`
 - Implementer check: `implementer` (adds one line `YYYY-MM-DD checked: approved` at the start of every run, a resumed one included)
 - Uncommitted changes at start (the output of `git status --porcelain`; "none" when there were none):
@@ -40,8 +54,8 @@ tags: []
 ## Stop Points and Decisions
 
 > Written by `/implement` (the caller) after the user answers a stop point. A resumed implementer has no conversation,
-> so it reads its answers here. When an answer changes a spec, the design draft or tasks.md, the drafting side updates
-> that document first and lists it under "Reflected files" (a design draft change also needs the human's approval again).
+> so it reads its answers here. When an answer changes a spec, the plan or tasks.md, the drafting side updates
+> that document first and lists it under "Reflected files" (a change of the plan also needs the human's approval again).
 
 - YYYY-MM-DD Stop point: {where and why it stopped}
   - Question: {what was asked of the user}

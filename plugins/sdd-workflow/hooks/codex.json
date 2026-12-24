@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/scripts/session-start.py\" --codex"
+            "command": "sh \"${PLUGIN_ROOT}/scripts/run-python.sh\" session-start.py --codex"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/scripts/user-prompt-submit.py\" --codex"
+            "command": "sh \"${PLUGIN_ROOT}/scripts/run-python.sh\" user-prompt-submit.py --codex"
           }
         ]
       }
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/scripts/pre-tool-use.py\""
+            "command": "sh \"${PLUGIN_ROOT}/scripts/run-python.sh\" pre-tool-use.py"
           }
         ]
       }
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/scripts/post-tool-use.py\""
+            "command": "sh \"${PLUGIN_ROOT}/scripts/run-python.sh\" post-tool-use.py"
           }
         ]
       }

@@ -33,6 +33,7 @@ from hook_common import (  # noqa: E402
     load_or_create_config,
     read_stdin_json,
     resolve_project_root,
+    run_failopen,
 )
 # Re-exported so this module keeps exposing the sync API it used to own.
 from principles_sync import (  # noqa: E402,F401
@@ -283,8 +284,14 @@ def check_migration_pending(project_root: str, sdd_dir: str, cfg: SddConfig,
     )
 
 
-def check_claude_md(project_root: str, sdd_dir: str, plugin_version: str) -> None:
-    """Write (or clear) UPDATE_REQUIRED.md for the CLAUDE.md AI-SDD section.
+def check_claude_md(project_root: str, sdd_dir: str, plugin_version: str,
+                    instructions_name: str = "CLAUDE.md",
+                    warning_filename: str = "UPDATE_REQUIRED.md") -> None:
+    """Write (or clear) UPDATE_REQUIRED.md for the project instructions AI-SDD section.
+
+    ``instructions_name`` is CLAUDE.md for Claude Code and AGENTS.md for Codex.
+    ``warning_filename`` is per client (Codex uses UPDATE_REQUIRED_CODEX.md) so
+    one client's check never deletes or overwrites the other's warning (#469).
 
     Scoped to the CLAUDE.md version only: the v4.x -> v5.x document migration
     list lives in MIGRATION_PENDING.md (see check_migration_pending), because
@@ -293,7 +300,7 @@ def check_claude_md(project_root: str, sdd_dir: str, plugin_version: str) -> Non
     if not Path(sdd_dir).is_dir():
         return
 
-    claude_md = Path(project_root) / "CLAUDE.md"
+    claude_md = Path(project_root) / instructions_name
     show_warning = False
     warning_reason = ""
     claude_version = ""
@@ -317,13 +324,13 @@ def check_claude_md(project_root: str, sdd_dir: str, plugin_version: str) -> Non
                 show_warning = True
                 warning_reason = "outdated"
 
-    warning_file = Path(sdd_dir) / "UPDATE_REQUIRED.md"
+    warning_file = Path(sdd_dir) / warning_filename
 
     if show_warning:
         messages = {
-            "missing": "CLAUDE.md not found. AI-SDD workflow configuration may be incomplete.",
-            "no_version": "CLAUDE.md has no AI-SDD section. Old format CLAUDE.md detected.",
-            "outdated": f"CLAUDE.md AI-SDD section is outdated. Plugin: v{plugin_version}, CLAUDE.md: v{claude_version}",
+            "missing": f"{instructions_name} not found. AI-SDD workflow configuration may be incomplete.",
+            "no_version": f"{instructions_name} has no AI-SDD section. Old format {instructions_name} detected.",
+            "outdated": f"{instructions_name} AI-SDD section is outdated. Plugin: v{plugin_version}, {instructions_name}: v{claude_version}",
         }
         warning_message = messages.get(warning_reason, "")
 
@@ -342,14 +349,14 @@ Run the following command:
 /sdd-init
 ```
 
-This will update the AI-SDD section in CLAUDE.md.
+This will update the AI-SDD section in {instructions_name}.
 
 ---
 This file will be automatically deleted after running /sdd-init.
 """
         warning_file.write_text(warning_content, encoding="utf-8")
 
-        print("[AI-SDD] CLAUDE.md update required. Please run /sdd-init.", file=sys.stderr)
+        print(f"[AI-SDD] {instructions_name} update required. Please run /sdd-init.", file=sys.stderr)
     else:
         if warning_file.is_file():
             warning_file.unlink()
@@ -411,9 +418,14 @@ def codex_session_start(default_lang: str) -> None:
             sdd_dir = str(Path(project_root) / cfg.root)
             with redirect_stdout(sys.stderr):
                 ensure_sdd_directory(sdd_dir, cfg.root)
-                sync_principles_file(str(plugin_root), sdd_dir, get_plugin_version(str(plugin_root)))
+                # Codex follows AGENTS.md only: never write Claude Code's
+                # .claude/rules/ (#469), so sync just the principles file.
+                plugin_version = get_plugin_version(str(plugin_root))
+                sync_principles_file(str(plugin_root), sdd_dir, plugin_version)
                 if cfg.index:
                     rebuild_index(project_root)
+                check_claude_md(project_root, sdd_dir, plugin_version, "AGENTS.md",
+                                "UPDATE_REQUIRED_CODEX.md")
                 check_migration_pending(project_root, sdd_dir, cfg, str(plugin_root))
 
     emit_additional_context(
@@ -424,4 +436,4 @@ def codex_session_start(default_lang: str) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_failopen(main, "session-start")

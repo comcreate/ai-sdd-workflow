@@ -12,7 +12,7 @@ import re
 from typing import Any, Dict, List, Tuple
 
 FM_MAX_LINES = 50
-# ``laws``: spec-only pointer list to Bend law directories (proof-gate_spec FR-008).
+# ``laws``: spec-only pointer list to Bend law directories (proof-gate_spec SPEC_IR_006_03).
 LIST_KEYS = {"depends-on", "tags", "laws"}
 
 

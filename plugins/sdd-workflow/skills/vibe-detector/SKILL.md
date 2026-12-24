@@ -1,6 +1,6 @@
 ---
 name: vibe-detector
-description: "Automatically executed before implementation to analyze user instructions and detect Vibe Coding (problems where AI must infer undefined requirements due to vague instructions). Warns when detecting ambiguous expressions like 'make it nice', 'somehow', 'same as before', specification gaps, or unclear requirements, prompting for clarification."
+description: "Use when asked to implement or fix code, before starting. Detects vague wording (make it nice, somehow, same as before, いい感じに, 適当に, 前と同じように, なんとなく, よしなに) and asks to clarify. Skip specific requests."
 argument-hint: "[user-instruction]"
 license: MIT
 user-invocable: false
@@ -93,7 +93,7 @@ extension of the earlier 3-row table.
 ## Task Type Determination
 
 Independently of the ambiguity/risk assessment above, classify the request against the **Task Type
-Determination** table in `AI-SDD-PRINCIPLES.md` § Workflow Management Guidelines and report the starting
+Determination** table in `AI-SDD-PRINCIPLES.md` § Task Type Determination and report the starting
 phase that type requires — the first phase listed in that table's "Required Phases" column for the matched
 row (e.g. Breaking Change and New Feature both start at Specify; Bug Fix and Technical Investigation start
 at Tasks; Refactoring starts at Plan). Match by signal in the request:

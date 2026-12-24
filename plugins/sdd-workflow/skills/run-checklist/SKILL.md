@@ -7,7 +7,7 @@ license: MIT
 user-invocable: true
 context: fork
 model: haiku
-allowed-tools: Read, Glob, Grep, Edit(.sdd/**), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/run-checklist/scripts/run-verification.py" *), TaskCreate, TaskUpdate, TaskList, TaskGet
+allowed-tools: Read, Glob, Grep, Agent, Edit(.sdd/**), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/run-checklist/scripts/run-verification.py" *), TaskCreate, TaskUpdate, TaskList, TaskGet
 ---
 
 # Run Checklist - Automated Quality Verification
@@ -33,14 +33,14 @@ only from the arguments, the checklist, the files you read and the results of th
   it was not run and why, per `${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md`. In `--ci` mode end
   the run with an error.
 - You have no `AskUserQuestion`: where a decision is needed, report it as an open item.
-- Do not start other agents or skills: the work is done in this context.
+- Do not start skills. The only agent you may start is `impl-reviewer` (Spec Consistency Check, step 3); all other work is done in this context.
 
 ## Prerequisites
 
 **Read the following prerequisite references before execution:**
 
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
-- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Consistency Checking
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level → 2. Abstract Specification, § Role of Each Document and Abstraction Level → 3. Technical Design Document, § Consistency Checking
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Language Configuration
@@ -154,8 +154,8 @@ verbatim rather than treating the item as failed.
 
 | Category (CHK-xxx)         | Auto-Verifiable | Verification Method                                            |
 |:---------------------------|:----------------|:-----------------------------------------------------------------|
-| Requirements (1xx)         | Partial         | `/check-spec` for spec consistency                              |
-| Specification (2xx)        | Partial         | `run-verification.py typecheck`, API signature validation; `CHK-205` via `run-verification.py proof` (below) |
+| Requirements (1xx)         | Partial         | Manual (`[ ]`): requirements are not bound to spec sections    |
+| Specification (2xx)        | Partial         | Spec consistency check by `impl-reviewer` for items bound to a spec section / ID (below); `run-verification.py typecheck`; `CHK-205` via `run-verification.py proof` (below) |
 | Design (3xx)               | Partial         | Dependency analysis, architecture checks                        |
 | Implementation (4xx)       | Yes             | `run-verification.py lint`                                      |
 | Testing (5xx)              | Yes             | `run-verification.py test`                                      |
@@ -163,6 +163,24 @@ verbatim rather than treating the item as failed.
 | Security (7xx)             | Yes             | `run-verification.py security`                                  |
 | Performance (8xx)          | Partial         | Benchmark tools (if configured)                                  |
 | Deployment (9xx)           | Partial         | Config validation                                                |
+
+#### Spec Consistency Check (`impl-reviewer`, CHK-2xx bound to the spec)
+
+Judge `CHK-2xx` items (except `CHK-205`) that are bound to a spec section or requirement ID. `CHK-1xx` items are
+never bound: leave them `[ ]` (manual verification required). Items that cannot be bound stay `[ ]` too. The binding
+and reading rules are in `${CLAUDE_PLUGIN_ROOT}/shared/references/checklist_spec_mapping.md`; read it first.
+
+1. Resolve the target spec path from `feature-name` (under `${SDD_SPECIFICATION_PATH}`). Skip this step when no
+   `CHK-2xx` item is bound
+2. Start `impl-reviewer` with the Agent tool as a **new run** (never resume): pass **only** the spec path,
+   `--lang ${SDD_LANG:-en}` and `--skip-shared-checks`. Never pass the checklist's state, your reading of the code,
+   or the implementer's claims
+3. Map the report to the items per the mapping reference. A bound item passes only when the report's
+   "Checked sections" table lists it as 🟢 Consistent; no finding is not a pass
+4. If `impl-reviewer` cannot be started or cannot judge, record the bound items as `[ ]` manual with the reason and
+   report that the check was not run; in `--ci` end the run with an error. Do not judge inline
+
+`model: haiku` is enough here: this skill only orchestrates and maps; the judgment is made by `impl-reviewer`.
 
 #### Law Proof Gate (`proof`, CHK-205, opt-in)
 
@@ -258,7 +276,7 @@ When a verification tool is not configured, record `Status: SKIPPED` with the re
 
 ## Integration with Other Commands
 
-1. `/generate-spec {description} --ticket {ticket}`
+1. `/generate-spec {description}`, then `/generate-design-draft {feature} {ticket}`
 2. `/task-breakdown {feature} {ticket}`
 3. `/checklist {feature} {ticket}` - Generate checklist
 4. `/implement {feature} {ticket}` - Implement feature
@@ -267,6 +285,7 @@ When a verification tool is not configured, record `Status: SKIPPED` with the re
 
 ## Notes
 
+- Spec consistency is judged only for `CHK-2xx` items bound to a spec section / requirement ID; `CHK-1xx` and unbound items stay `[ ]` (manual)
 - Not all checklist items can be automatically verified
 - Manual verification items are marked for human review
 - Results are appended to existing checklist, preserving manual checks

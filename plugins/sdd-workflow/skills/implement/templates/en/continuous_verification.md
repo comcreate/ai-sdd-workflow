@@ -7,7 +7,7 @@
    |
 2. Check spec consistency -> Must match
    |
-3. Update tasks.md -> Mark [x]
+3. Update tasks.md -> Mark [x] (no tasks.md: write the progress in the implementation log)
 ```
 
 ## Spec Consistency Check (automatic)
@@ -23,7 +23,7 @@
 | Non-functional requirements met | warn   | Response time needs tuning  |
 ````
 
-## Progress Update in tasks.md
+## Progress Update in tasks.md (only when there is one)
 
 ```diff
 ### Phase 2: Core Implementation

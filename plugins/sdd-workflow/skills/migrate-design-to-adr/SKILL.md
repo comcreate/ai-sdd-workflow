@@ -188,7 +188,7 @@ fields (e.g. `source_design`), its own document types (e.g. `*_spec-test.md`), p
 
 **Never touched** (the script excludes these from its output, except where noted):
 
-- `${SDD_ROOT}/AI-SDD-PRINCIPLES.md` and `${SDD_ROOT}/MIGRATION_PENDING.md` / `UPDATE_REQUIRED.md` — generated
+- `${SDD_ROOT}/AI-SDD-PRINCIPLES.md` and `${SDD_ROOT}/MIGRATION_PENDING.md` / `UPDATE_REQUIRED.md` / `UPDATE_REQUIRED_CODEX.md` — generated
   files, rewritten by the `session-start` hook
 - `CHANGELOG.md` — rewriting a past entry rewrites history
 - Existing ADR entries — reported as `adr_reference` so the mention is visible, but never rewritten: `adr/` is

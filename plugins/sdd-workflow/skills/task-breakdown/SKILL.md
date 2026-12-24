@@ -1,6 +1,6 @@
 ---
 name: task-breakdown
-description: "Break down tasks from technical design document, generating a list of independently testable small tasks"
+description: "Break down tasks from the technical design draft or another approved plan, generating a list of independently testable small tasks"
 argument-hint: "<feature-name> <ticket-number> [--ci]"
 arguments: [feature-name, ticket-number]
 license: MIT
@@ -10,9 +10,9 @@ allowed-tools: Read, Glob, Grep, AskUserQuestion, Agent, Edit(.sdd/**)
 
 # Task Breakdown
 
-Loads the technical design (`task/{ticket-number}/design-draft.md`, or the spec's persistent
-`{feature-name}_design.md` when this generation has no task-scoped draft) and breaks it down into
-independently testable small tasks.
+Loads the plan of the ticket (`task/{ticket-number}/design-draft.md`, a v4.x persistent `{feature-name}_design.md`, or
+another plan a person agreed on) and breaks it down into independently testable small tasks. A `tasks.md` is optional
+for `/implement`; use this skill when a separate task list helps.
 
 ## Prerequisites
 
@@ -20,6 +20,7 @@ independently testable small tasks.
 
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Task Type Determination, § Role of Each Document and Abstraction Level, § Document Persistence Rules
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/approved_plan.md` - What counts as the plan, and the "Source Plan" section of tasks.md
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Tasks Phase Positioning (Reference)
@@ -47,11 +48,11 @@ Full argument string: $ARGUMENTS
 | Argument | Required | Description |
 |:--|:--|:--|
 | `feature-name` | Yes | Target feature name or path (e.g., `user-auth`, `auth/user-login`). PRD and spec paths are resolved from this value |
-| `ticket-number` | Yes | Ticket number (e.g., `TICKET-123`). Locates both the design draft to read and the `tasks.md` to write. Accepted positionally, or as a flag in either form: `--ticket <number>` and `--ticket=<number>` |
-| `--ci` | - | CI/non-interactive mode. Exits with an error instead of prompting when the ticket number or the design draft is missing |
+| `ticket-number` | Yes | Ticket number (e.g., `TICKET-123`). Locates both the plan documents to read and the `tasks.md` to write. Accepted positionally, or as a flag in either form: `--ticket <number>` and `--ticket=<number>` |
+| `--ci` | - | CI/non-interactive mode. Exits with an error instead of prompting when the ticket number or the plan is missing |
 
 `ticket-number` is required because the design draft and `tasks.md` both live under
-`${SDD_TASK_PATH}/{ticket-number}/`. This matches `/generate-spec`, which requires `--ticket` to decide
+`${SDD_TASK_PATH}/{ticket-number}/`. This matches `/generate-design-draft`, which takes the ticket number to decide
 where to write the draft.
 
 **Ticket argument forms**: **both `--ticket <number>` (space) and `--ticket=<number>` (equals sign) are
@@ -85,27 +86,37 @@ See `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_task.md` for full sche
 |:------|:-----|
 | `id` | `"task-{feature-name}"`. For hierarchical: `"task-{parent}-{feature-name}"` |
 | `status` | `"pending"` for new task breakdowns |
-| `depends-on` | Design draft ID, which is ticket-scoped (e.g., `["design-TICKET-123"]`) |
+| `depends-on` | Design draft ID, which is ticket-scoped (e.g., `["design-TICKET-123"]`). With a v4.x `_design.md` as the plan, that document's ID. Without either, the spec ID (e.g., `["spec-user-auth"]`) |
 | `ticket` | Ticket number from input argument |
-| `tags` | Inherit from design draft |
-| `category` | Inherit from design draft |
-| `priority` | Inherit from design draft |
+| `tags` | Inherit from design draft, else from the spec |
+| `category` | Inherit from design draft, else from the spec |
+| `priority` | Inherit from design draft, else from the spec |
 
 ## Processing Flow
 
 ### 1. Load Related Documents
 
-**Design source (required)**:
+**Design source (required; the first one that exists)**:
 
 - Load `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket-number}/design-draft.md` if it exists. This is
   **ticket-scoped with a fixed filename**, so its path does not vary with the spec's flat/hierarchical
   structure.
-- If it does not exist, this project's generation may have no task-scoped design-draft concept at all
+- If it does not exist, use the plan recorded in the "Approved Plan" section of
+  `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket-number}/implementation_progress.md` when it has an approval line.
+- If there is none, this project's generation may have no task-scoped design-draft concept at all
   (the design is persisted directly alongside the spec instead). Fall back to the spec's persistent design
   sibling instead: `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/{feature-name}_design.md` (flat), or
   `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/{parent-feature}/{feature-name}_design.md`
   (hierarchical, when `feature-name` contains `/`).
-- If neither exists, this is a missing design draft — see the fallback flow below.
+- If none of these exists, use the plan in the conversation or a file the person points to (interactive only). It must
+  have the items of `approved_plan.md` (target, scope of change, how to verify, design decisions); when one is missing,
+  show the addition and ask before breaking it down.
+- If there is no plan at all, see the fallback flow below.
+
+Never combine two sources. When a design draft exists and the person offers another plan, say that the design draft is
+the plan. When the log holds an approved plan and the person offers a different one, say that the recorded plan is the
+one being broken down, and that changing it takes a new approval in `/implement`. Do not change the record here: only
+`/implement` writes it.
 
 **v4.x persistent design docs (`specification/*_design.md`)**: a project that started on AI-SDD v4.x may
 still contain these. They **remain valid** — read them as **supplementary input, and treat their absence as
@@ -140,14 +151,18 @@ source above was used.
 
 - `/task-breakdown auth/user-login TICKET-123`
 
-- If neither the design draft nor its fallback exists:
+- If no design source exists:
   - **CI Mode (`--ci`)**: Output error message and stop processing.
-  - **Interactive**: Prompt creation with `/generate-spec <description> --ticket {ticket-number}` first.
+  - **Interactive**: say that there is no plan to break down, and offer to agree on one here or to create a design draft
+    with `/generate-design-draft {feature-name} {ticket-number}` (`--light` for a small change). Never invent the plan
+    silently.
+- Breaking a plan down does not approve it: `/implement` confirms the approval before it starts.
 - If PRD/spec exists, use to verify tasks cover requirements
 
 ### 2. Analyze Design Source
 
-Extract the following information from the design draft:
+Extract the following information from the design source (a short plan may not state all of them; take what is missing from the spec and
+the existing code, and leave a design decision the plan does not make to the person):
 
 | Extraction Item      | Description                 |
 |:---------------------|:----------------------------|
@@ -201,6 +216,11 @@ Use the `templates/${SDD_LANG:-en}/breakdown_output.md` template for output form
 `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket-number}/tasks.md` — the same directory as
 `design-draft.md`, so `task-cleanup` covers both with one ticket-scoped sweep.
 
+**Source Plan section**: when the tasks come from a plan that is not a design document, copy the plan's text, unchanged,
+into the template's "Source Plan" section between its two marker lines. The script behind `/implement` and `/check-spec`
+compares that text with the approved plan. When the tasks come from a design draft (or a v4.x `_design.md`), leave the
+section out.
+
 ## Requirement Coverage Verification
 
 If PRD/spec exists, verify the following for generated task list:
@@ -244,15 +264,18 @@ Rules). It judges whether the implementer can start from tasks.md and the docume
 design decision**.
 
 1. **Start it** right after saving `${SDD_TASK_PATH}/{ticket-number}/tasks.md`. Pass **paths and options only**: the
-   tasks.md path, the design source path (the draft, or the v4.x persistent design doc that was used), and
+   tasks.md path, the design source path (the draft, or the v4.x persistent design doc that was used; none when tasks.md has a
+   "Source Plan" section, which is then the design source), and
    `--lang <lang>` with the resolved `SDD_LANG` (the agent cannot read environment variables). Never pass your reasoning
    about how the tasks were derived, a summary of this conversation, or what you think the findings will be. Never
    resume an earlier run: a second review is a new run.
 2. **Report the result** (example: `examples/readiness_review_result.md`) together with the generated task list: the verdict ("can start without a design decision:
    yes / no"), the findings by severity, and the coverage of the design. Do not soften or drop a finding.
 3. **Interactive mode**: show the findings and ask which fixes to adopt (`AskUserQuestion`). Apply only the adopted
-   fixes to tasks.md (`Edit`). A finding that needs a **design decision** (the design draft must change) is not fixed
-   here: tell the user it needs `/generate-spec` or a decision by the design's owner, and leave tasks.md as it is. After
+   fixes to tasks.md (`Edit`). A finding that needs a **design decision** (the plan must change) is not fixed
+   here: tell the user which decision the plan lacks. Once the person decides, update the plan first (the design draft, or
+   the plan's text; it then needs approval again), then tasks.md and its "Source Plan" section. Until then leave tasks.md
+   as it is. After
    fixes, offer a new review run.
 4. **`--ci` mode**: do not ask and apply no fix. List every proposal as "not applied (CI)" in the output. `--ci`
    removes questions, not the review.
@@ -294,7 +317,7 @@ If Serena MCP is enabled, semantic code analysis can be leveraged to improve tas
 
 ### Behavior When Serena is Not Configured
 
-Even without Serena, task breakdown is performed based on the design draft.
+Even without Serena, task breakdown is performed based on the design source.
 If impact scope analysis is needed, recommend manual verification to user.
 
 ## Post-Generation Verification
@@ -317,7 +340,7 @@ The following verifications are automatically performed during generation:
 
 ## Notes
 
-- Avoid task breakdown without a design draft
+- Avoid task breakdown without a plan (a design draft is one form of it)
 - If tasks are too large, consider further breakdown
 - Avoid implementation order that ignores dependencies
 - Completion criteria should be specific and verifiable

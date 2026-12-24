@@ -3,7 +3,7 @@
 ### Targets
 
 - tasks.md: `${SDD_TASK_PATH}/{ticket-number}/tasks.md`
-- Design source: `${SDD_TASK_PATH}/{ticket-number}/design-draft.md`
+- Design source: {the design draft path, or "the Source Plan section of tasks.md"}
 - Referenced documents read: {spec / PRD / adr paths, or "none"}
 
 ### Verdict

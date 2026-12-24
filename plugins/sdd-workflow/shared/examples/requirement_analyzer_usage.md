@@ -1,5 +1,7 @@
 # Requirement Analyzer Usage Examples
 
+> The agent name below is an internal implementation detail and may be renamed. Users call the skill that uses this agent, not the agent; these invocations show how a skill calls the agent.
+
 ## Basic Analysis
 
 sdd-workflow:requirement-analyzer .sdd/requirement/user-auth.md --analyze

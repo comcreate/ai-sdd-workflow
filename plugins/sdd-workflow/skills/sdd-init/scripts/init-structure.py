@@ -96,7 +96,7 @@ def copy_templates(sdd_dir: Path, plugin_root: Path, sdd_lang: str) -> None:
         ),
         (
             sdd_dir / "DESIGN_DOC_TEMPLATE.md",
-            generate_spec_skill / "templates" / sdd_lang / "design_template.md",
+            plugin_root / "skills" / "generate-design-draft" / "templates" / sdd_lang / "design_template.md",
         ),
         (
             sdd_dir / "ADR_TEMPLATE.md",
@@ -245,10 +245,13 @@ def main(*, codex: bool = False, default_lang: str = "en") -> None:
         rebuild_all(str(project_root))
 
     # --- Phase 4: Cleanup ---
-    update_required_file = sdd_dir / "UPDATE_REQUIRED.md"
-    if not codex and update_required_file.is_file():
+    # Each client owns its own warning file (#469): Claude Code -> UPDATE_REQUIRED.md,
+    # Codex -> UPDATE_REQUIRED_CODEX.md.
+    warning_name = "UPDATE_REQUIRED_CODEX.md" if codex else "UPDATE_REQUIRED.md"
+    update_required_file = sdd_dir / warning_name
+    if update_required_file.is_file():
         update_required_file.unlink()
-        log("Deleted: UPDATE_REQUIRED.md")
+        log(f"Deleted: {warning_name}")
 
     # --- Phase 5: Export environment variables to CLAUDE_ENV_FILE ---
     # Note: These variables are already set by session-start.py, but we ensure they're current

@@ -1,6 +1,6 @@
 ---
 name: requirement-analysis
-description: "Procedures for SysML requirements analysis in AI-SDD: requirement proposals (ID assignment, risk, verification method), gap analysis, traceability verification, ID numbering validation, impact analysis, and the report format. Preloaded by the requirement-analyzer agent through its skills field; not invoked directly."
+description: "SysML requirements analysis procedures and report format, preloaded by the requirement-analyzer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep

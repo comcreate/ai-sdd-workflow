@@ -45,6 +45,13 @@ Ticket resolution
     checked"). Anything else that leaves the start commit unknown (a ticket
     without a log, several logs, an unreadable record) is ``base-missing``.
 
+Which documents are the plan
+    ``plan_check.py`` (shared with ``/implement``) decides: the design draft and the
+    tasks.md derived from it, or else the plan recorded in the implementation log
+    with its approval and the tasks.md whose "Source Plan" text equals it. The
+    documents it does not count are listed with the reason in ``plan_excluded``;
+    when nothing counts the reason is ``plan-missing``.
+
 Output and exit codes
     stdout is the content of ``meta.json``. Exit 0 whenever a write or a
     verification could be carried out (whatever ``verified`` is), 2 for a usage
@@ -62,10 +69,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Optional
 
 # Shared modules live in plugins/sdd-workflow/scripts (three levels up + scripts).
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from hook_common import load_sdd_paths, resolve_project_root  # noqa: E402
+from plan_check import check_plan, without_plan_bodies  # noqa: E402
 
 CACHE_SUBDIR = "check-spec"
 OWN_FILES = (
@@ -76,7 +85,6 @@ OWN_FILES = (
     "meta.json",
 )
 LOG_NAME = "implementation_progress.md"
-PLAN_NAMES = ("tasks.md", "design-draft.md")
 DEFAULT_MAX_BYTES = 200 * 1024
 PATH_CHUNK = 200
 
@@ -256,8 +264,10 @@ def matches_dirty(path: str, dirty: list) -> bool:
 
 
 def parse_log(text: str):
-    """Return (start commit or "", [paths that were uncommitted at start])."""
-    lines = text.splitlines()
+    """Return (start commit or "", [paths that were uncommitted at start]).
+
+    The plan copied into the log is skipped: it may contain the same labels."""
+    lines = without_plan_bodies(text).splitlines()
     base = ""
     for line in lines:
         if COMMIT_LINE.search(line):
@@ -283,8 +293,9 @@ def parse_log(text: str):
 TICKET_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-def resolve_log_and_plan(root: Path, task_dir: Path, ticket: str):
-    """Return (log path or None, [existing plan documents], no_implementation).
+def resolve_log_and_plan(task_dir: Path, spec_dir: Optional[Path], ticket: str):
+    """Return (log path or None, [plan documents], [(uncounted document, reason)],
+    no_implementation). ``plan_check.py`` decides which documents count.
 
     ``no_implementation`` is true when no ticket was given and the task directory
     holds no implementation log at all."""
@@ -303,10 +314,11 @@ def resolve_log_and_plan(root: Path, task_dir: Path, ticket: str):
         if len(found) == 1:
             log_path = found[0]
             ticket_dir = log_path.parent
-    plans = []
+    plans, excluded = [], []
     if ticket_dir is not None:
-        plans = [ticket_dir / n for n in PLAN_NAMES if (ticket_dir / n).is_file()]
-    return log_path, plans, no_implementation
+        result = check_plan(ticket_dir, spec_dir=spec_dir)
+        plans, excluded = result["counted"], result["excluded"]
+    return log_path, plans, excluded, no_implementation
 
 
 def rel(root: Path, path: Path) -> str:
@@ -408,7 +420,7 @@ def write_lines(path: Path, lines: list) -> None:
 
 
 def collect(root: Path, cache_dir: Path, task_dir: Path, ticket: str,
-            checklist: str, max_bytes: int) -> dict:
+            checklist: str, max_bytes: int, spec_dir: Optional[Path] = None) -> dict:
     cache_dir.mkdir(parents=True, exist_ok=True)
     for name in OWN_FILES + ("meta.json.tmp",):
         try:
@@ -418,7 +430,7 @@ def collect(root: Path, cache_dir: Path, task_dir: Path, ticket: str,
 
     top = toplevel(root)
     prefix = cache_prefix(top, cache_dir)
-    log_path, plans, no_implementation = resolve_log_and_plan(root, task_dir, ticket)
+    log_path, plans, excluded, no_implementation = resolve_log_and_plan(task_dir, spec_dir, ticket)
     base, dirty = ("", [])
     if log_path is not None:
         base, dirty = parse_log(log_path.read_text(encoding="utf-8", errors="replace"))
@@ -443,6 +455,7 @@ def collect(root: Path, cache_dir: Path, task_dir: Path, ticket: str,
         "reason": reason,
         "checklist": checklist or None,
         "plan": [rel(root, p) for p in plans],
+        "plan_excluded": [{"path": rel(root, p), "reason": why} for p, why in excluded],
         "log": rel(root, log_path) if log_path else None,
     }
 
@@ -534,6 +547,7 @@ def main() -> int:
                 meta = collect(
                     root, cache_dir, sdd_dir / paths.task_dir,
                     opts["ticket"], opts["checklist"], opts["max_bytes"],
+                    spec_dir=sdd_dir / paths.specification_dir,
                 )
         print(json.dumps(meta, ensure_ascii=False))
         return 0

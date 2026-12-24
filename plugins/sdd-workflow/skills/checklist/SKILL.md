@@ -18,7 +18,7 @@ draft, and task breakdowns.
 **Read the following prerequisite references before execution:**
 
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
-- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level, § Vibe Coding Prevention
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Role of Each Document and Abstraction Level → 1. Requirement: PRD and Requirements Definition, § Role of Each Document and Abstraction Level → 2. Abstract Specification, § Role of Each Document and Abstraction Level → 3. Technical Design Document, § Role of Each Document and Abstraction Level → 4. Task Logs, § Vibe Coding Prevention
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Language Configuration
@@ -58,7 +58,7 @@ spellings — `--ticket {number}` and `--ticket={number}` — are accepted and m
 task breakdown are looked up under `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{feature-name}/`, and the
 checklist is written to `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{feature-name}/checklist.md` — **not**
 `task/{ticket-number}/checklist.md`. State the resolved ticket directory in the output. If that directory
-holds neither `design-draft.md` nor `tasks.md`, say so instead of generating quietly from the remaining
+holds none of `design-draft.md`, `tasks.md` and a recorded plan (below), say so instead of generating quietly from the remaining
 inputs: name the omitted `ticket-number` as the likely cause (the rest of the workflow writes under a ticket
 directory, so the checklist would land away from it) and offer re-running as
 `/checklist {feature-name} {ticket-number}`. A v4.x persistent design doc (see "Load Source Documents" below)
@@ -88,6 +88,7 @@ Both flat and hierarchical structures are supported.
 | `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/{feature-name}.md` **or** `{feature-name}_spec.md` | required (either form) |
 | `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket}/design-draft.md`        | if exists  |
 | `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/{feature-name}_design.md` (v4.x persistent design doc) | if exists  |
+| `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket}/implementation_progress.md` ("Approved Plan" section only) | if exists |
 | `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket}/tasks.md`               | if exists  |
 
 **For hierarchical structure** (when argument contains `/`):
@@ -101,6 +102,7 @@ Both flat and hierarchical structures are supported.
 | `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket}/design-draft.md` (design draft)                | if exists |
 | `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/{parent-feature}/index_design.md` (parent feature v4.x persistent design doc) | if exists |
 | `${CLAUDE_PROJECT_DIR}/${SDD_SPECIFICATION_PATH}/{parent-feature}/{feature-name}_design.md` (child feature v4.x persistent design doc) | if exists |
+| `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket}/implementation_progress.md` ("Approved Plan" section only) | if exists |
 | `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{ticket}/tasks.md`                                      | if exists |
 
 **Note the difference in naming conventions**:
@@ -111,7 +113,9 @@ Both flat and hierarchical structures are supported.
 - **Under task**: Design draft uses the fixed filename `design-draft.md`. It is ticket-scoped, so its path is
   the same in both flat and hierarchical structures
 
-**When the design draft is absent**: `design-draft.md` is a temporary document deleted once implementation
+**When the design draft is absent**: use the plan recorded in the "Approved Plan" section of
+`implementation_progress.md` in its place when it has an approval line: derive items from its scope, how to verify and
+design decisions. Read nothing else from the log. When there is no such plan either: `design-draft.md` is a temporary document deleted once implementation
 completes, so treat it as an optional input. Continue with the abstract spec (and PRD/tasks.md when present),
 and limit design-review items to what the spec supports — do not stop, and do not prompt for regeneration.
 
@@ -286,10 +290,10 @@ tools.
 
 ## Integration with Other Commands
 
-The checklist fits into the overall workflow as follows: `/generate-spec {description} --ticket {ticket}` ->
+The checklist fits into the overall workflow as follows: `/generate-spec {description}` -> `/generate-design-draft {feature} {ticket}` ->
 `/task-breakdown {feature} {ticket}` -> `/checklist {feature} {ticket}` (generate checklist) ->
 `/implement {feature} {ticket}` (use checklist during implementation) -> review against checklist before PR.
-All four steps share the same `{ticket}`, so they read and write the same `task/{ticket}/` directory.
+The ticket steps share the same `{ticket}`, so they read and write the same `task/{ticket}/` directory.
 
 ## Notes
 

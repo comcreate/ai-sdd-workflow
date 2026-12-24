@@ -19,7 +19,8 @@ Detects potential document update omissions after a file edit:
   proof gate (and, for LAWS.bend, to get the laws re-approved).
 - spec with a ``laws:`` front matter list edited: suggests re-running
   ``/draft-laws`` when a law's ``# source:`` section hash no longer matches
-  (non-blocking; names the drifted laws when they can be determined cheaply).
+  (non-blocking; only when ``laws_drafting.source_drift`` -- the proof gate's
+  judgment -- reports drifted laws, which it names).
 - source file edited that a laws/**/main.bend names in a ``# model-of:`` line:
   reminds to review the reference model and the laws. Independent of the spec
   sync reminder, so both may be injected for one edit.
@@ -35,11 +36,14 @@ from hook_common import (  # noqa: E402
     SOURCE_EXTENSIONS,
     SddPaths,
     emit_additional_context as _emit_json,
+    get_claude_project_root,
     get_project_root,
     load_sdd_paths,
+    read_sdd_config_json,
     read_stdin_json,
     relative_to_project,
     resolve_project_root,
+    run_failopen,
 )
 from doc_walker import find_spec_or_legacy_design_doc  # noqa: E402
 from fm_parser import parse_front_matter, split_front_matter  # noqa: E402
@@ -81,6 +85,9 @@ def readme_pointer() -> str:
 
 def try_update_index(project_root: str, rel_path: str) -> None:
     try:
+        # index: false leaves any stale cache untouched (neither updated nor deleted).
+        if read_sdd_config_json(project_root).get("index") is False:
+            return
         import sdd_index
         sdd_index.update_one(project_root, rel_path)
     except Exception as e:  # noqa: BLE001
@@ -215,14 +222,16 @@ def _process_spec_laws(rel: Path, rel_path: str, project_root: str,
                 drifted.append(f"{w['law']} (§{w['source']}, {w['code']})")
         except Exception:  # noqa: BLE001 - a reminder must never fail the hook
             continue
+    if not drifted:
+        return  # edited section is no law's source: nothing to re-extract
     message = (
         f"[AI-SDD] '{rel_path}' declares laws ({', '.join(str(x) for x in laws)}). "
-        "If the spec sections the laws were drafted from changed, consider re-running "
-        "/draft-laws to re-extract them, then have a human re-approve."
+        "The proof gate (source_drift) reports laws whose '# source:' no longer "
+        "matches the spec: " + "; ".join(drifted) + ". Consider re-running "
+        "/draft-laws to re-extract them, then have a human re-approve. The "
+        "'# source:' of differential tests (pytest files under tests/laws/) bound "
+        "to the same spec is also subject to this review."
     )
-    if drifted:
-        message += (" Laws whose '# source:' no longer matches the spec: "
-                    + "; ".join(drifted) + ".")
     emit_additional_context("PostToolUse", message)
 
 
@@ -282,10 +291,10 @@ def _process_source_file(rel: Path, rel_path: str, project_root: str,
             "PostToolUse",
             f"[AI-SDD] '{rel_path}' was updated and a matching specification "
             f"'{spec_rel}' exists. If the public API, data model, or behavior "
-            "changed, the specification may be out of date and must be updated "
-            "to stay the source of truth. Do not edit it while running "
-            "/implement (the implementer reports the difference to the person "
-            "instead); otherwise update it or propose the update "
+            "changed, the implementation may differ from the specification. "
+            "Do not change the specification yourself, whether or not "
+            "/implement is running: if there is a difference the approved plan "
+            "does not cover, report it to the person "
             "(/check-spec verifies spec <-> implementation consistency).",
         )
         return
@@ -335,7 +344,8 @@ def main() -> None:
             return
         file_paths = codex_patch_paths(payload, include_removed=True)
     else:
-        project_root = cwd
+        # cwd は cd に追従するため、プロジェクトルートには CLAUDE_PROJECT_DIR を使う（#442）。
+        project_root = get_claude_project_root(payload)
         file_paths = _extract_file_paths(payload)
     if not file_paths:
         return
@@ -352,4 +362,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    run_failopen(main, "post-tool-use")

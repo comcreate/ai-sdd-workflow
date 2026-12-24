@@ -26,6 +26,12 @@ When verification is skipped:
 - [ ] {original item text} ⏭️ Skipped: {reason}
 ```
 
+When spec consistency cannot be confirmed (unbound item, no mention in the `impl-reviewer` report, or the reviewer did not run):
+
+```markdown
+- [ ] {original item text} ⚠️ Manual verification required: {reason}
+```
+
 ## Automated Verification Result Block
 
 Add after each CHK section that was verified:
