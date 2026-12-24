@@ -5,7 +5,8 @@ Thumbs.db
 # claude
 .claude/
 # codex
-.agents/
+.agents/*
+!.agents/plugins/
 
 # IDE
 .idea/
