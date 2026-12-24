@@ -19,7 +19,7 @@ before implementation.
 **Read the following prerequisite references before execution:**
 
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
-- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Vibe Coding Prevention, § Document Update Triggers, § Role of Each Document and Abstraction Level
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Vibe Coding Prevention, § Document Update Triggers, § Role of Each Document and Abstraction Level → 1. Requirement: PRD and Requirements Definition, § Role of Each Document and Abstraction Level → 2. Abstract Specification, § Role of Each Document and Abstraction Level → 3. Technical Design Document
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 **PRD is out of scope for edits**: Although `allowed-tools` grants `Edit(.sdd/**)`, this skill only edits
@@ -176,7 +176,7 @@ Use `--detail` with one of the following values:
 |:-----------------|:------------------------------|
 | `minimal`        | Top 3 questions only          |
 | `standard`       | Top 5 questions (default)     |
-| `comprehensive`  | All identified issues         |
+| `comprehensive`  | Top 5 questions (the cap is never exceeded; the rest are listed as findings) |
 
 ## Post-Clarification Verification
 

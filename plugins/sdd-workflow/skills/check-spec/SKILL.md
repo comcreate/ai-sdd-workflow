@@ -40,7 +40,7 @@ have been migrated to `adr/{feature}.md`.
 **Read the following prerequisite references before execution:**
 
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_plugin_update.md` - Check for plugin updates
-- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Document Dependencies, § Consistency Checking, § Document Update Triggers, § Role of Each Document and Abstraction Level
+- `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_principles.md` - Read only these sections of the AI-SDD principles document (not the whole file): § Document Dependencies, § Consistency Checking, § Document Update Triggers, § Role of Each Document and Abstraction Level → 1. Requirement: PRD and Requirements Definition, § Role of Each Document and Abstraction Level → 2. Abstract Specification, § Role of Each Document and Abstraction Level → 3. Technical Design Document, § Role of Each Document and Abstraction Level → 4. Task Logs
 - `${CLAUDE_PLUGIN_ROOT}/shared/references/prerequisites_directory_paths.md` - Resolve directory paths using `SDD_*` environment variables
 
 ### Document Dependencies
@@ -235,7 +235,9 @@ reviewer has no Bash).
 3. **Write**: run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/check-spec/scripts/collect-changes.py" [--ticket <number>]
    [--checklist <path>]`. It reads the start commit recorded in the implementation log
    (`${SDD_TASK_PATH}/{ticket-number}/implementation_progress.md`) and writes `changed-files.txt`, `changes.diff`,
-   `started-dirty.txt`, `started-dirty.diff` and `meta.json` under `${SDD_ROOT}/.cache/check-spec/`.
+   `started-dirty.txt`, `started-dirty.diff` and `meta.json` under `${SDD_ROOT}/.cache/check-spec/`. It also decides which
+   documents are the approved plan (`plan` in `meta.json`) and which are not, with the reason (`plan_excluded`); the rules
+   are in `${CLAUDE_PLUGIN_ROOT}/shared/references/approved_plan.md`. Do not decide this yourself.
 4. **Verify right before starting the reviewer**: run the same script with `--verify`. It re-reads the current commit and
    the work tree and records `verified` in `meta.json`. If `verified` is false:
     - `reason` is `head-changed` or `worktree-changed`: **write once more** (step 3), then `--verify` again. Never
@@ -257,11 +259,12 @@ Start one new `impl-reviewer` subagent per target spec, each time as a **new run
 `${CLAUDE_PLUGIN_ROOT}/shared/references/fresh_context_principle.md` § Caller Rules). Pass **paths and options only**:
 
 1. The **spec path** from `CHECK_SPEC_SPEC_FILES` (and a v4.x persistent `{feature}_design.md` from the mapping, when present)
-2. The **design draft paths** from `CHECK_SPEC_DESIGN_DRAFT_FILES` (none when the list is empty) and the ticket's
-   **tasks.md** path when `${SDD_TASK_PATH}/{ticket-number}/tasks.md` exists
+2. The **design draft paths** from `CHECK_SPEC_DESIGN_DRAFT_FILES` (none when the list is empty) and the
+   other paths listed in `meta.json` `plan` (tasks.md, or the implementation log that holds the plan). Never pass a
+   document that is only in `plan_excluded`
 3. The **resolved path** of the cache directory (`${SDD_ROOT}/.cache/check-spec/` with the variable expanded; the
    reviewer cannot expand variables). It holds `meta.json`, which also names the checklist (`checklist`), the plan
-   documents (`plan`) and the implementation log (`log`)
+   documents (`plan`, and `plan_excluded` for those not counted) and the implementation log (`log`)
 4. `--lang <lang>` with the resolved `SDD_LANG` (`en` or `ja`; the reviewer cannot read environment variables)
 5. `--skip-shared-checks` for every run after the first (whether the change stays within the plan, and the checklist,
    do not depend on the spec: they are judged once and merged)

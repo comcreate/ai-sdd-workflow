@@ -1,6 +1,6 @@
 ---
 name: constitution
-description: "Define and manage non-negotiable project principles (Constitution) and verify synchronization with other documents"
+description: "Define and manage non-negotiable project principles (Constitution) and verify synchronization with other documents. Only when the user runs /constitution; not for ordinary spec or PRD edits."
 argument-hint: "<subcommand> [arguments]"
 license: MIT
 user-invocable: true

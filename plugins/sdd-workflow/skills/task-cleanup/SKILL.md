@@ -6,7 +6,7 @@ arguments: [ticket-number]
 license: MIT
 user-invocable: true
 model: haiku
-allowed-tools: Read, Glob, Grep, AskUserQuestion, Edit(.sdd/**)
+allowed-tools: Read, Glob, Grep, AskUserQuestion, Edit(.sdd/**), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/task-cleanup/scripts/delete-plan.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/skills/task-cleanup/scripts/verify-adr.py" *)
 ---
 
 # Task Cleanup - Task Log Cleanup
@@ -24,14 +24,16 @@ alternatives into `${CLAUDE_PROJECT_DIR}/${SDD_ADR_PATH}/{feature}.md` (append-o
 
 ### Tool Permissions
 
-`allowed-tools` above deliberately **omits `Bash`**. This skill deletes files (step 9) and comments on a
-ticket (step 10), and deleting files must never be pre-approved. Consequently **every shell command this
-skill runs asks the user for confirmation at the moment it runs** — `ls` and `git log` (step 2),
-`git ls-files` and then `git rm` / `git rm -r` or `rm` / `rm -r` (step 9), `gh issue comment`
-(step 10). That is the intended configuration, not a
-misconfiguration: do not propose widening `allowed-tools`, and do not route around the prompt. If a
-confirmation cannot be answered (non-interactive session), the command fails — report the pending deletion
-in the output and leave `task/` in place rather than retrying.
+`allowed-tools` above pre-approves **two** shell commands that never delete: the planner
+`python3 "${CLAUDE_PLUGIN_ROOT}/skills/task-cleanup/scripts/delete-plan.py"` (steps 2 and 9), which lists and
+classifies files and prints commands, and the ADR checker `.../verify-adr.py` (`snapshot` before step 5,
+`verify` in step 8). Neither deletes anything or edits the ADR; the only file `snapshot --out` writes is its cache JSON. It deliberately has **no bare `Bash`**: this skill
+deletes files (step 9) and comments on a ticket (step 10), and deleting files must never be pre-approved.
+Consequently **every other shell command asks the user for confirmation at the moment it runs** — `git rm` /
+`git rm -r` or `rm` / `rm -r` (step 9), `gh issue comment` (step 10). That is the intended configuration, not
+a misconfiguration: do not propose widening `allowed-tools`, never add a script that deletes, and do not
+route around the prompt. If a confirmation cannot be answered (non-interactive session), the command fails —
+report the pending deletion in the output and leave `task/` in place rather than retrying.
 
 `--ci` does not change this. It removes the **skill's own** questions (scope confirmation, the spec-update
 proposal in step 6), not the harness's permission prompts: a CI run that is expected to delete must
@@ -120,7 +122,15 @@ Record each target subdirectory's ticket identifier now (directory name, or its 
 
 ### 2. Check Target Files
 
-Get the file list in the target directory with `ls -la ${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{target}/`, then check the last update date for each file with `git log -1 --format="%ci" -- <file_path>`.
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/task-cleanup/scripts/delete-plan.py"` with the same
+`ticket-number` argument (positional, `--ticket X` or `--ticket=X`; none targets each directory directly under `task/` as one target — a nested layout such as `feature/x/` is one target named `feature`, so pass the nested path to narrow it).
+It prints JSON on stdout: per target, the resolved path, whether it is valid (and the reason if not), each file
+with its last commit date (`null` when never committed), and `classification`. Use `files[].last_commit` as the
+file's last update date (step 5 heading date). Do not re-run `ls` / `git log` by hand.
+A `files[]` entry with `on_disk: false` (also listed in `tracked_missing`) is a file git tracks that is no longer
+on disk; show it as "tracked, deleted from disk" so the user sees it is still in the index.
+
+If the script fails or prints nothing, **delete nothing**: report it and leave `task/` in place.
 
 ### 3. Analyze and Classify Content
 
@@ -133,6 +143,10 @@ Review content of each file and classify as follows:
 | **Design decisions and rationale**   | "Reason for choosing Redis: ...", "Reason for adopting this pattern: ..." |
 | **Rejected alternatives**            | "Comparison of Option A vs Option B", "Rejected alternatives and reasons" |
 | **Constraints a decision rests on**  | The measurement or limitation that forced a recorded choice ("the 200ms budget ruled out a second round trip") — integrated as part of that decision's **Rationale**, never as a standalone note |
+
+When the ticket has no `design-draft.md`, the plan is in the implementation log: read its "Approved Plan" (承認された計画)
+section and integrate the design decisions in it the same way. When a design draft exists, that section is not the plan;
+do not take decisions from it.
 
 **Content Safe to Delete (No Migration Needed)**:
 
@@ -172,6 +186,11 @@ When there is information to integrate, determine the appropriate `adr/{feature}
 3. If no design decision or rejected alternative was found in the target -> skip integration (nothing to append)
 
 ### 5. Integrate Information
+
+**Before the first append**, record the file's state (skip only when step 4 found nothing to integrate):
+`python3 "${CLAUDE_PLUGIN_ROOT}/skills/task-cleanup/scripts/verify-adr.py" snapshot "<adr path>" --out "${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/.cache/task-cleanup/<ticket>.snapshot.json"`
+(writes only that cache file, and refuses an `--out` outside `.cache/task-cleanup/`; it never touches the ADR). A file that does not exist yet gives `exists: false`. Step 8 needs
+it to prove the existing entries stayed unchanged, and it cannot be rebuilt after the append.
 
 Append **one `##` entry per decision** at the end of `adr/{feature}.md`. Resolve the entry format in this
 order:
@@ -228,7 +247,7 @@ for task fields and `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_d
 
 | Action | Description |
 |:-------|:------------|
-| **Update/create `adr` front matter** | Set the fields defined for `type: "adr"` in `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_reference.md` (`id`, `title`, `status` — always `"approved"` at write time — `created`, `updated`, `sdd-version` — read `version` from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` — plus `depends-on` and `ticket` set to the identifier recorded in step 1). **Leave `supersedes` / `superseded-by` alone**: they retire a whole decision-log **file** (feature renamed, split or merged), not one entry. A decision that reverses an earlier one is recorded by the new entry's `Supersedes` item in step 5, and never by rewriting `status` to `deprecated` |
+| **Update/create `adr` front matter** | Set the fields defined for `type: "adr"` in `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_reference.md` (`id`, `type: "adr"`, `title`, `status` — always `"approved"` at write time — `created`, `updated`, `sdd-phase: "implement"`, `sdd-version` — read `version` from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` — plus `depends-on` and `ticket` set to the identifier recorded in step 1). **Leave `supersedes` / `superseded-by` alone**: they retire a whole decision-log **file** (feature renamed, split or merged), not one entry. A decision that reverses an earlier one is recorded by the new entry's `Supersedes` item in step 5, and never by rewriting `status` to `deprecated` |
 | **Update design doc `updated`** | Only if this skill actually edited the related design doc (e.g. the `ticket` fallback below): set `updated` to the current date. Do not bump it on a document left untouched |
 | **Set design doc `ticket` (fallback)** | Only if no `adr` entry was created/updated above (this project's generation has no `adr/` concept, or step 5 found nothing to integrate) and the related design doc still exists as a persistent document (a v4.x `specification/*_design.md`, not a temporary `task/{ticket-number}/design-draft.md` that will itself be deleted): set its `ticket` field to the identifier recorded in step 1, per `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_design.md`. This is the fallback link once `task/` is gone. Editing this field is the **only** change this skill makes to a v4.x design doc — it never deletes, rewrites or migrates it |
 | **Propose spec `status`** | Whether to set `"approved"` is the human's decision: only **propose** it (state that implementation appears to validate the spec) and leave `status` as it is. In `--ci` mode record the proposal as **pending** in the output; it is not an error |
@@ -239,19 +258,16 @@ for task fields and `${CLAUDE_PLUGIN_ROOT}/shared/references/front_matter_spec_d
 The task files are the only remaining copy of anything step 5 failed to append, and step 9's deletion is not
 recoverable for content that was never written. **Verify on disk before deleting.**
 
-For each entry appended in step 5:
+When step 5 appended nothing, skip `verify-adr.py` and only re-read the other documents step 7 edited.
 
-1. Re-read `adr/{feature}.md` from disk with `Read`. Do not rely on the edit's return value or on your memory
-   of what was written
-2. Confirm the entry's `## YYYY-MM-DD {title}` heading is present, and that its `Decision`, `Rationale` and
-   `Rejected alternatives` items are all present and non-empty (plus `Supersedes`, if one was intended)
-3. Confirm every entry that existed in the file before this run is still present and unchanged (append-only)
-4. Confirm the `adr` front matter fields set in step 7 are on disk, including `ticket`
+Otherwise run `python3 "${CLAUDE_PLUGIN_ROOT}/skills/task-cleanup/scripts/verify-adr.py" verify "<adr path>" --snapshot "<the snapshot file written in step 5>" --expect-heading "<YYYY-MM-DD title>"` (one `--expect-heading` per appended entry; add `--ticket <identifier from step 1>`). It prints `{ok, failures[]}` and exits 0 only when `ok` is true. It checks, from disk: each appended heading, with its `Decision`, `Rationale` and `Rejected alternatives` items, is present and non-empty and has no colon; earlier entries are unchanged and in order, with new ones only at the end; the file has exactly one `adr` front matter block with the required keys, `status: approved` and `ticket`; and `supersedes` / `superseded-by` were not added. A missing `--snapshot` counts as a failure.
+
+**Reading the result**: `ok: true` means only these mechanical checks passed. It does not say the Rationale is accurate or the Rejected alternatives are real; that judgement stays yours. The script does not check the optional `Supersedes` item either: when an entry was meant to reverse an earlier one, `Read` the file and confirm that entry has a `- **Supersedes**:` item. If the script cannot run, or prints no JSON, treat it as a failed check.
 
 Then re-read the other documents step 7 edited (design doc `ticket` fallback, spec fields) and confirm those
 edits are on disk too.
 
-**If any check fails, delete nothing.** Report which entry or field is missing or malformed, leave
+**If any check fails (`ok: false`, or the script failed), delete nothing.** Report the `failures`, leave
 `task/{ticket-number}/` in place, and stop. Re-run the append and verify again, or hand the discrepancy to the
 user — never proceed to step 9 on an unverified integration.
 
@@ -261,36 +277,31 @@ When step 5 found nothing to integrate, there is nothing to verify: record that 
 
 Only after step 8 passed for this target.
 
-**First determine whether git tracks the target**, because `git rm` only works on tracked paths:
+The step 2 plan already holds the tracking facts, so do not run `git ls-files` again. Read each target's
+`classification` and use its `commands` (resolved absolute paths; run them as printed):
 
-`git ls-files -- ${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{target}/`
+| `classification`            | Delete with (`commands`)                                                                                  |
+|:----------------------------|:----------------------------------------------------------------------------------------------------------|
+| `tracked`                   | `git rm -r -- <dir>`                                                                                      |
+| `untracked` / `empty`       | `rm -r -- <dir>` — the **normal** route for a `task/` directory that was never committed, not a workaround |
+| `mixed`                     | `git rm -- <tracked files>`, then `rm -r -- <dir>` for the rest. Never pass an untracked path to `git rm` |
+| `invalid` / `missing` / `git_error` | Delete nothing. Report the `reason`; for `missing`, if `tracked_missing` is non-empty also list those paths (still in the git index) and leave them to the user. `git_error` means git failed inside a repository, so tracking is unknown — never fall back to `rm` |
 
-Judge by its **output**, not its exit status: `git ls-files` exits 0 whether or not anything matched.
-
-Then delete according to the result:
-
-| `git ls-files` result                           | Delete with                                                                                                                                           |
-|:------------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Lists the target's files (tracked)              | `git rm ${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{target}/{file}` per file, or `git rm -r ${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{target}/` for the whole directory once all files are processed |
-| Empty (nothing under the target is tracked)     | `rm ${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{target}/{file}` per file, or `rm -r ${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/{target}/` for the whole directory |
-| Lists some files but not others (mixed)         | `git rm` the listed paths, `rm` the unlisted ones. Never pass an untracked path to `git rm`                                                            |
-
-**Validate the target path before running any delete command** (`rm` / `rm -r` / `git rm` / `git rm -r`):
-
-1. `{target}` must be a single ticket directory name taken from step 1. Reject it if it is empty, absolute, or contains
-   `..` or a path separator other than the one separating the ticket directory from a file
-2. Resolve the full path and confirm it lies strictly under `${CLAUDE_PROJECT_DIR}/${SDD_TASK_PATH}/` (never the
-   task root itself, never outside it). If it does not, delete nothing and report it
-3. Show the user the resolved path (and the file list for `rm -r`) in the confirmation prompt before deleting
-
-The `rm` fallback is the **normal** route for a `task/` directory that was never committed, not a workaround:
 `git rm` on an untracked path fails with `fatal: pathspec '...' did not match any files` and deletes nothing,
-which would leave the cleanup unfinished with no way forward.
+which would leave the cleanup unfinished — that is why the plan chooses per file. The script has already
+validated the path (relative, no `..`, strictly under `task/`, never the task root, symlinks resolved), so
+`valid: false` means stop. If the plan is stale (files changed since step 2, e.g. after step 7), run the script
+again before deleting.
 
-`Bash` is not pre-approved (see "Tool Permissions"), so `git ls-files` and each delete command ask for
+**Show the user the resolved path, the file list, and the command** in the confirmation prompt before deleting.
+
+Only the two non-deleting scripts are pre-approved (see "Tool Permissions"), so each delete command asks for
 confirmation. If the user declines the deletion itself, stop and report it — do not switch to the other
-delete command to get around the prompt. Choosing `rm` over `git rm` is only valid when `git ls-files`
+delete command to get around the prompt. Choosing `rm` over `git rm` is only valid when the plan
 showed the path is untracked.
+
+If a delete command exits non-zero, stop. Do not switch to `rm` or another command. Report the command and its
+stderr, leave `task/` in place, and do not go on to step 10. Run the planner again before retrying.
 
 ### 10. Dump Summary to Ticket
 

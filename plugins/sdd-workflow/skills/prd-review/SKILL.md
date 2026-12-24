@@ -1,6 +1,6 @@
 ---
 name: prd-review
-description: "Review perspectives, CONSTITUTION principle checks, required-section and SysML requirements-diagram checks, content-based sentence boundary and requirement classification checks, fix proposal rules and output format for reviewing an AI-SDD PRD. Preloaded by the prd-reviewer agent through its skills field; not invoked directly."
+description: "PRD review perspectives, checks and output format, preloaded by the prd-reviewer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep
@@ -93,7 +93,11 @@ Detailed validation belongs to `front-matter-reviewer`; do not check it here. If
 ### 3. Ambiguity detection
 
 Read `${CLAUDE_PLUGIN_ROOT}/shared/references/ambiguity_patterns.md` for expressions to avoid and commonly missing
-information.
+information, and count undefined numbers, units and conditions with its "Undefined Numbers, Units, and Conditions"
+table. Mark each requirement ○ / △ / × with `${CLAUDE_PLUGIN_ROOT}/shared/references/ambiguity_criteria.md`
+Section 1. Judge each NFR by `${CLAUDE_PLUGIN_ROOT}/shared/references/ambiguity_criteria.md` Section 3 (levels of
+`nfr_checklist.md` mapped to marks; the NFR mark is the lowest among affected categories); do not add a rule of
+its own. Report a requirement marked × (NFR: Level 0) as [must] and △ (NFR: Level 1) as [recommend], FR and NFR alike.
 
 ### 4. Sentence boundary (judged by content)
 

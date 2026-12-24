@@ -614,8 +614,9 @@ def static_check(
 ) -> List[Finding]:
     """Static checks of a ``draft`` output (``LAWS.bend`` / ``LAWS.draft.bend``).
 
-    ``bend`` is not needed. Applies only to drafted files (hand-written laws
-    lack ``# source:`` by design). Errors: 2 missing ``# source:``; 1 section
+    ``bend`` is not needed. Applies to every law in the file it is given, so a hand-written
+    file (no ``# source:`` by design) reports ``source_missing`` if passed directly;
+    the gate and hooks never call this. Errors: 2 missing ``# source:``; 1 section
     absent / section hash differs from the spec / source naming another spec
     id / malformed source; 5 disallowed import; ``# model-api:`` missing or
     out of step with the ``Model.*`` references. Warnings: 3 duplicate bodies;

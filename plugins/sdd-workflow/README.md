@@ -19,23 +19,27 @@ as the source of truth. Supports multiple languages via `SDD_LANG` configuration
 |:------------|:-------:|:---------------------------------------|
 | macOS       |    ✅    | Fully supported                        |
 | Linux       |    ✅    | Fully supported                        |
-| Windows     |    ❌    | Not supported (see alternatives below) |
+| Windows     |    ⚠️    | Native: hooks run through `sh` (Git for Windows); not verified on a real machine (see below) |
 | Python      |  3.7+   | Required for hook scripts              |
 | Claude Code | 2.1.199+ | Required for named skill arguments (`arguments` frontmatter / `$name` substitution). On older versions, `$name` placeholders are not substituted and skills fall back to interpreting the raw argument string |
 
-### Windows Limitations
+### Windows
 
-This plugin's hooks execute `python3` via bash and do not work on native Windows environments.
+Hooks start through `scripts/run-python.sh`, which runs `python3`, then `python`, then `py -3`, and uses the first one that is really Python 3 (the Microsoft Store `python3` stub is skipped). Hook commands start with `sh`, so on native Windows you need:
 
-### Alternatives for Windows Users
-
-1. **Use WSL (Windows Subsystem for Linux)** (Recommended)
-    - Install WSL2 and run Claude Code within the Linux environment
-    - [WSL Installation Guide](https://learn.microsoft.com/en-us/windows/wsl/install)
-
-2. **Use Git Bash**
-    - Git Bash included with Git for Windows may allow execution
+1. **Git for Windows** (Claude Code runs hook commands with its Git Bash; `sh` must be on `PATH`)
     - [Git for Windows](https://gitforwindows.org/)
+2. **Python 3.7+** installed from [python.org](https://www.python.org/downloads/windows/) (the `py` launcher or a `python` on `PATH` is enough)
+
+If no Python 3 is found, the hook prints `Python 3 not found` to stderr and is skipped (no tool call is blocked).
+
+> **Support level**: this is an experimental path, not formal support; the PRD and spec still treat native Windows as out of scope.
+>
+> **Limit**: only the hooks go through the launcher. Scripts bundled with skills (e.g. `/sdd-init`, `/check-spec`, `/generate-spec`) still call `python3` directly, so a working `python3` must be on `PATH` for them (the Microsoft Store stub or `py` / `python` alone is not enough).
+>
+> **Codex**: the `sh` / Git Bash assumption above is for Claude Code. Which shell Codex uses for hook commands on native Windows is not confirmed, so Codex on native Windows is not supported yet (use WSL2).
+>
+> **Status**: this path is not yet verified on a real Windows machine. Development scripts under `scripts/` (CI checks) and the Bend/Lean laws tooling are still macOS / Linux / WSL only. **WSL2** remains the most reliable option: [WSL Installation Guide](https://learn.microsoft.com/en-us/windows/wsl/install).
 
 ### What is Vibe Coding?
 
@@ -148,8 +152,8 @@ customized to your project instead of copied from a generic template.
 | `requirement-analyzer`    | SysML requirements diagram-based analysis, requirement tracking and verification                                 |
 | `clarification-assistant` | Specification clarification support. Analyzes requirements across 9 categories and outputs integration proposals |
 | `readiness-reviewer`      | Read-only review of a `tasks.md` before implementation: can the implementer start from it and the documents it references without making a design decision? Reports unresolved choices, vague completion criteria, contradictory references, dependency order, and coverage of the design. Started by `/task-breakdown` in a fresh context |
-| `implementer`             | Implements `tasks.md` in 5 TDD phases in a fresh context, from the approved design draft, `tasks.md`, the documents they reference and the code only. Confirms the design draft is approved first, never edits a spec body, and stops and reports where a decision is needed (it cannot ask you). Started by `/implement` |
-| `impl-reviewer`           | Read-only check of an implementation against its specs and its approved plan: spec ↔ implementation discrepancies, literal value drift, `impl-status` classification, and changes that are not in tasks.md or the design draft (reports "could not be confirmed" instead of treating it as within scope). Started by `/check-spec` in a fresh context |
+| `implementer`             | Implements the approved plan in 5 TDD phases in a fresh context, from the approved plan (in any form), `tasks.md` if there is one, the documents they reference and the code only. Confirms the plan is approved first, never edits a spec body, and stops and reports where a decision is needed (it cannot ask you). Started by `/implement` |
+| `impl-reviewer`           | Read-only check of an implementation against its specs and its approved plan: spec ↔ implementation discrepancies, literal value drift, `impl-status` classification, and changes that are not in the approved plan (reports "could not be confirmed" instead of treating it as within scope). Started by `/check-spec` and `/run-checklist` in a fresh context |
 | `front-matter-reviewer`   | Validates YAML front matter in AI-SDD documents. Checks field formats, dependency direction, ADR file-level supersede pointers, and id uniqueness |
 | `cross-prd-reviewer`      | Reviews consistency across multiple PRDs: category boundaries, terminology, style, principle coverage, granularity, and coupling |
 
@@ -158,15 +162,16 @@ customized to your project instead of copied from a generic template.
 | Skill                            | Description                                                                                                  |
 |:---------------------------------|:-------------------------------------------------------------------------------------------------------------|
 | `/sdd-init`                      | AI-SDD workflow initialization. CLAUDE.md setup and template generation                                      |
-| `/generate-spec`                 | Generates an abstract specification and technical design document from input                                 |
+| `/generate-spec`                 | Generates an abstract specification from input                                                               |
+| `/generate-design-draft`         | Generates the ticket's technical design draft from an abstract spec when work on the ticket starts (`--light` for small changes) |
 | `/generate-prd`                  | Generates a complete PRD (Requirements Specification) from business requirements, including the use case diagram, UR/FR/NFR analysis, and SysML requirements diagram |
 | `/check-spec`                    | Checks consistency between implementation code and the abstract specification (spec), detecting discrepancies |
 | `/task-cleanup`                  | Cleans up the task/ directory after implementation, integrating design decisions and rejected alternatives into `adr/{feature-name}.md` before deletion |
 | `/render-adr-review`             | Renders an ADR decision log into a temporary review HTML, structured by decision / rationale / rejected alternatives |
 | `/migrate-design-to-adr`         | Migrates a v4.x persisted `specification/*_design.md` into `adr/{feature-name}.md`, carrying over decisions only, and reports the references that need updating |
-| `/task-breakdown`                | Breaks down tasks from the technical design draft into a list of independently testable small tasks          |
+| `/task-breakdown`                | Optional. Breaks an approved plan (design draft or other form) into a list of independently testable small tasks |
 | `/clarify`                       | Scans specs across 9 categories, generates questions to clarify ambiguity                                    |
-| `/implement`                     | TDD-based 5-phase implementation. Tracks progress with TaskList and auto-marks in tasks.md                   |
+| `/implement`                     | TDD-based 5-phase implementation from an approved plan in any form; makes one and asks for approval when there is none |
 | `/checklist`                     | Auto-generates 9-category quality checklists from specifications and plans, with structured IDs              |
 | `/run-checklist`                 | Automatically verifies checklist items by running tests, linters, and security scans                         |
 | `/draft-laws`                    | Drafts Bend laws (`LAWS.bend`) from a spec for human approval, then writes the reference model and proofs once approved (opt-in proof gate) |
@@ -192,6 +197,7 @@ customized to your project instead of copied from a generic template.
 | `session-start` | SessionStart | Loads settings from `.sdd-config.json` and sets environment variables automatically |
 | `user-prompt-submit` | UserPromptSubmit | Detects Vibe Coding signals (vague instructions) in the user prompt and injects a clarification reminder |
 | `pre-tool-use`  | PreToolUse (Write/Edit) | Denies writes to `.sdd/` documents that violate file naming conventions, and injects `CONSTITUTION.md` principles when editing implementation source code (once per session) |
+| `pre-agent-implementer` | PreToolUse (Agent) | Denies the start of the `implementer` agent when no human approval of the ticket's plan is recorded (Claude Code only) |
 | `post-tool-use` | PostToolUse (Write/Edit) | Reminds about document consistency checks after editing `.sdd/` docs or source files with a matching spec (or points at the `adr/` migration when only a v4.x design doc matches); also reminds to re-run the proof gate after a `.bend` law file edit and to review the reference model after editing a file named in a `main.bend` `# model-of:` line |
 
 **Note**: Hooks are automatically enabled when the plugin is installed. No additional configuration is required.
@@ -205,7 +211,7 @@ skills need a ticket number. How it is passed differs per skill:
 
 | Skill                                        | How the ticket is passed                   | Required                                                           |
 |:---------------------------------------------|:-------------------------------------------|:-------------------------------------------------------------------|
-| `/generate-spec`                             | Option only                                | Yes — resolved interactively when omitted; required in `--ci` mode  |
+| `/generate-design-draft`                     | Second positional argument, or option       | Yes — resolved interactively when omitted; required in `--ci` mode  |
 | `/plan-refactor`                             | Option only                                | Yes — resolved interactively when omitted; required in `--ci` mode  |
 | `/task-breakdown`                            | Second positional argument, or option       | Yes — no fallback                                                   |
 | `/implement`, `/checklist`, `/run-checklist` | Second positional argument, or option       | No — the feature name is used as the task directory when omitted    |
@@ -226,7 +232,8 @@ matter field. Nothing validates it against GitHub, JIRA, or any other tracker, s
 works:
 
 ```
-/generate-spec User authentication feature --ticket user-auth
+/generate-spec User authentication feature
+/generate-design-draft user-auth user-auth
 /task-breakdown user-auth user-auth
 /implement user-auth
 ```
@@ -282,7 +289,8 @@ draft's front matter avoids it too.
 `impl-reviewer` agent, started as a new subagent each time, which sees the spec, the code, the change list and the diff but
 not the implementation conversation. A script (`collect-changes.py`) writes the files changed since the start commit
 recorded in the implementation log into `.sdd/.cache/check-spec/` and re-checks them right before the review; when that
-check fails, or the start commit or the plan (tasks.md / design draft) cannot be found, the report says **could not be
+check fails, or the start commit or a plan (a design draft, or a plan recorded with its approval in the
+implementation log) cannot be found, the report says **could not be
 confirmed** and never treats the change as within the plan (`--ci` then ends with an error). With no ticket and no
 implementation log at all (nothing is under way, as after `/task-cleanup`), the plan check is reported as **not
 applicable** and `--ci` does not fail for it.
@@ -302,7 +310,7 @@ a `Supersedes` item — never by editing an existing entry.
 ```
 
 After saving `tasks.md`, the skill starts the read-only `readiness-reviewer` agent as a new subagent. It passes only
-the paths of `tasks.md` and the design draft, and the reviewer judges whether an implementer could start from them without
+the path of `tasks.md`, and of the design draft when there is one, and the reviewer judges whether an implementer could start from them without
 making a design decision. Interactive runs show the findings and apply only the fixes you adopt; `--ci` applies none and
 lists them as "not applied (CI)", and ends with an error when no subagent can be started.
 
@@ -336,16 +344,26 @@ Scans specifications across 9 categories and generates up to 5 clarification que
 /implement user-auth TICKET-123
 ```
 
-Executes implementation in 5 phases (Setup→Tests→Core→Integration→Polish) and auto-marks progress in tasks.md.
+Executes implementation in 5 phases (Setup→Tests→Core→Integration→Polish) from a plan a person approved. The form of the plan
+does not matter; `design-draft.md` and `tasks.md` are optional:
 
-`/implement` itself only checks the prerequisites and that the design draft's `status` is `approved` (a human approves it:
-when it is `draft` or `review`, `/implement` asks you whether to approve it now, and only your answer sets `approved`;
-if you decline, it stops without changing anything; under `--ci` it ends with an error without asking; in any other case
-it stops, with an error under `--ci`), records the start commit in the implementation log, starts the
-`implementer` agent as a new subagent, and relays its stop points to you. The agent works in a fresh context, from the design
-draft, `tasks.md`, the documents they reference and the code only; it cannot ask you anything, so at an ambiguous spec, a
-code/spec difference the plan does not cover, or a test that keeps failing it stops and reports. Your answer is written to the
-implementation log ("Stop Points and Decisions") and a new `implementer` resumes with `--continue`.
+1. **Find the plan**: the ticket's design draft, then a plan already recorded in the implementation log or agreed in the
+   conversation. When there is none, `/implement` makes one (a short plan or a design draft, depending on the size of the change).
+2. **Get the approval**: a plan you already clearly approved is not asked about again. Otherwise `/implement` asks you to approve
+   it, change it or stop, and goes on to the implementation in the same run. If you decline, the code is not changed. Under `--ci`
+   nothing is asked: without a recorded approval it ends with an error.
+3. **Record it**: a plan without a design draft is written, with your approval, into the implementation log
+   (`task/{ticket}/implementation_progress.md`), where the `implementer` agent and `/check-spec` read it.
+
+The approval is also checked mechanically: the script `plan_check.py` runs before the start, and in Claude Code the
+`pre-agent-implementer` hook denies starting `implementer` without a recorded approval. They check that an approval is recorded,
+not that a person really gave it. In Codex there is no such hook; the skill runs the script only.
+
+`/implement` then records the start commit, starts the `implementer` agent as a new subagent, and relays its stop points to you.
+The agent works in a fresh context, from the plan, `tasks.md` if there is one, the documents they reference and the code only; it
+cannot ask you anything, so at an ambiguous spec, a code/spec difference the plan does not cover, or a test that keeps failing it
+stops and reports. Your answer is written to the implementation log ("Stop Points and Decisions") and a new `implementer` resumes
+with `--continue`. Progress is marked in `tasks.md`, or written to the implementation log when there is none.
 
 #### Quality Checklist Generation
 
@@ -364,6 +382,8 @@ Auto-generates 9-category quality checklists from specifications and design docu
 ```
 
 Automatically executes verification commands (tests, linters, security scans) and records results in the checklist.
+Spec consistency items (`CHK-2xx`, except `CHK-205`) bound to a spec section or requirement ID are judged by the `impl-reviewer` agent; items
+that cannot be bound stay unchecked for manual verification.
 The skill runs in a **forked context** that does not hold the conversation of whoever implemented the work, so a pass
 comes from the tool results and the documents, never from "I already ran the tests". If a forked context cannot be
 created, the verification is not run (an error under `--ci`) instead of being done in the current conversation. A missing required argument is an error too: a forked skill cannot ask you.
@@ -403,10 +423,11 @@ Includes session management and password reset functionality.
 
 → `.sdd/requirement/user-auth.md` is generated.
 
-#### Step 3: Generate Specification and Design Documents
+#### Step 3: Generate the Specification, then the Design Draft
 
 ```
-/generate-spec user-auth --ticket TICKET-123
+/generate-spec user-auth
+/generate-design-draft user-auth TICKET-123
 ```
 
 → `.sdd/specification/user-auth_spec.md` is generated, along with a temporary design draft at
@@ -421,7 +442,7 @@ Includes session management and password reset functionality.
 Scans specifications across 9 categories and generates questions for unclear points. Answers are automatically
 integrated into specs.
 
-#### Step 5: Task Breakdown
+#### Step 5: Task Breakdown (optional)
 
 ```
 /task-breakdown user-auth TICKET-123
@@ -512,7 +533,8 @@ decisions into `adr/{feature-name}.md` (append-only) before deletion.
    persisted, in `adr/{feature-name}.md` (append-only)
 3. **`/generate-spec` now requires a ticket number.** The design draft path is ticket-scoped
    (`--ticket <number>` or `--ticket=<number>`, or resolved interactively), since the draft lives under
-   `task/{ticket-number}/` instead of `specification/`
+   `task/{ticket-number}/` instead of `specification/`. *Superseded in v5.5.0:* `/generate-spec` no longer takes
+   `--ticket`; the design draft is now generated by `/generate-design-draft {feature} {ticket}`
 4. **`/check-spec` now compares the implementation against the spec, not against a design document.**
    The spec under `specification/` is the first-class baseline; a design draft is used only as an
    optional auxiliary input for what a spec cannot express (module structure, technology stack). A
@@ -549,7 +571,7 @@ Just don't create new ones — new technical design goes to `task/{ticket-number
 When such files are present, the `session-start` hook writes `.sdd/MIGRATION_PENDING.md` listing them (the
 first 10 by path, plus a count of the rest) and pointing back at this section. The list is **independent of
 `.sdd/UPDATE_REQUIRED.md`**, which only ever reports a stale `CLAUDE.md`: running `/sdd-init` deletes
-`UPDATE_REQUIRED.md` but leaves `MIGRATION_PENDING.md` in place. It is rewritten at every session start for
+`UPDATE_REQUIRED.md` (in Codex, only `UPDATE_REQUIRED_CODEX.md`) but leaves `MIGRATION_PENDING.md` in place. It is rewritten at every session start for
 as long as at least one such file exists, and deleted automatically once none are left — so you can work
 through them at your own pace without the list going missing. It is a generated file; edits to it do not
 survive the next session.
@@ -613,6 +635,33 @@ rationale / rejected alternatives.
 
 See `AI-SDD-PRINCIPLES.md` § "Architecture Decision Record" for the full `adr/` field and format
 reference.
+
+## Migration from v5.4.x or Earlier
+
+### Changes in v5.5.0
+
+1. **`/generate-spec` no longer generates a design draft.** Phase 2 (design draft generation),
+   `--ticket`, the design draft template, and the always-generate-a-design-doc behavior of `--ci`
+   are removed from `/generate-spec`, with no transition period.
+2. **New `/generate-design-draft` skill generates the design draft.** Run `/generate-design-draft
+   {feature} {ticket}` when you start work on a ticket; it writes
+   `task/{ticket}/design-draft.md` as `status: draft`, and a human approves it.
+3. **`/implement` starts from an approved plan in any form.** `design-draft.md` and `tasks.md` are now
+   optional. Without a design draft, the plan you approved is recorded in the implementation log; the
+   approval itself is still required. An approved design draft with its `tasks.md` works as before.
+   If a ticket under way uses a persistent `*_design.md` from v4.x as its plan, set that document to `status: approved`
+   and name it in `tasks.md` or the implementation log (its ID in `depends-on`, or its path). Otherwise
+   `/check-spec` reports `plan-missing`.
+
+### Migration Steps
+
+1. Re-run `/sdd-init` (Codex: `/sdd-init --codex`) to update the AI-SDD Instructions version in
+   your project's `CLAUDE.md` / `AGENTS.md`. Skipping this causes the session-start hook to write
+   `.sdd/UPDATE_REQUIRED.md` (Codex: `.sdd/UPDATE_REQUIRED_CODEX.md`) on every session start until it is done.
+2. Replace any use of `/generate-spec ... --ticket N` with `/generate-spec ...` followed by
+   `/generate-design-draft {feature} N`. In non-interactive scripts and CI, add `--ci` to
+   `generate-design-draft` — note that `--ci` overwrites an existing draft without asking.
+3. In CI, `/generate-spec --ci` no longer needs a ticket and writes no draft.
 
 ## Bend Proof Gate (opt-in)
 
@@ -679,7 +728,7 @@ Instead of writing `LAWS.bend` by hand, `/draft-laws` drafts it from the spec in
 It calls `run-verification.py proof --laws-dir ...` once for all directories and records the worst status
 (FAIL > TIMEOUT > TOOL_NOT_FOUND > SKIPPED > PASS). `bend` always runs with `BEND_NO_TELEMETRY=1`, and only
 `import Base` and aliased relative imports of `.bend` files inside the laws directory (`import ./main.bend as Model`, the form Bend requires) are allowed; anything else, including a local import without `as <Name>`, fails before `bend` starts.
-Approved directories can carry a non-blocking `warnings` array (`source_drift` / `source_invalid`) when a law's `# source:` section hash no longer matches the spec; it is shown on `CHK-205` and never changes the status. The `post-tool-use` hook also suggests re-drafting after you edit a spec that has `laws:`.
+Approved directories can carry a non-blocking `warnings` array (`source_drift` / `source_invalid`) when a law's `# source:` section hash no longer matches the spec; it is shown on `CHK-205` and never changes the status. The `post-tool-use` hook also suggests re-drafting when a law no longer matches the spec after you edit a spec that has `laws:`.
 Options: `--verdict` (extra Lean re-check, falls back with `verdict: "unavailable"`), `--timeout`; `.sdd-config.json` keys: `directories.laws`, `proof.timeout_seconds`, `proof.verdict`.
 macOS / Linux only (Windows via WSL). Verified against Bend v2.0.37; the Lean re-check needs Lean v4.34.0.
 
@@ -712,6 +761,7 @@ This plugin automatically loads `.sdd-config.json` and sets environment variable
 | `session-start` | SessionStart | Loads settings from `.sdd-config.json` and sets environment variables |
 | `user-prompt-submit` | UserPromptSubmit | Detects Vibe Coding signals (vague instructions) in the user prompt and injects a clarification reminder |
 | `pre-tool-use`  | PreToolUse (Write/Edit) | Denies writes to `.sdd/` documents that violate file naming conventions, and injects `CONSTITUTION.md` principles when editing implementation source code (once per session) |
+| `pre-agent-implementer` | PreToolUse (Agent) | Denies the start of the `implementer` agent when no human approval of the ticket's plan is recorded (Claude Code only) |
 | `post-tool-use` | PostToolUse (Write/Edit) | Reminds about document consistency checks after editing `.sdd/` docs or source files with a matching spec (or points at the `adr/` migration when only a v4.x design doc matches); also reminds to re-run the proof gate after a `.bend` law file edit and to review the reference model after editing a file named in a `main.bend` `# model-of:` line |
 
 ### Environment Variables Set
@@ -760,14 +810,17 @@ files.
 | Everything else                                                         | Not pre-approved                                                            | Claude Code asks you to confirm |
 
 "Everything else" covers writes outside the paths above, arbitrary shell commands, the delete commands `git rm` / `rm`,
-and any test or linter invoked directly. `/task-cleanup` pre-approves **no** `Bash` at all, so you are asked before each command it runs — including its
-`git ls-files` and its `git rm` / `rm` deletions. `/implement` pre-approves only the two read-only commands
-`git rev-parse` and `git status` (to record the start commit and the changes already uncommitted); the commands the
+and any test or linter invoked directly. `/task-cleanup` pre-approves only its two bundled scripts (`delete-plan.py`, which never deletes, and
+`verify-adr.py`), so you are still asked before each `git rm` / `rm` deletion. `/implement` pre-approves only the bundled read-only
+script `plan_check.py` (is an approved plan recorded?) and the two read-only commands `git rev-parse` and `git status` (to record the start
+commit and the changes already uncommitted); the commands the
 `implementer` agent runs for tests and linters are not pre-approved by the skill.
 Before any of those deletions, `/task-cleanup` checks that the target is a single ticket directory strictly under the
 task root and shows the resolved path in the confirmation.
 
 ### A Pre-Approved Script That Runs Your Project's Commands
+
+`/run-checklist` also pre-approves the `Agent` tool, only to start the read-only `impl-reviewer` (read-only tools only; it cannot edit files or run commands) for the spec consistency check.
 
 The "bundled helper scripts" row deserves a closer look, because one of those scripts is not self-contained.
 `/run-checklist` pre-approves
@@ -797,9 +850,8 @@ is killed after 300 seconds.
 If you would rather confirm each command, don't run `/run-checklist` — run your test, lint, and audit commands yourself
 and tick the items in `task/{ticket-number}/checklist.md` by hand.
 
-Of the ten bundled helper scripts (`find-spec-docs.py`, `validate-files.py`, `prepare-prd.py`, `prepare-spec.py`,
-`find-implementation-files.py`, `scan-existing-docs.py`, `scan-documents.py`, `run-verification.py`,
-`init-structure.py`, `update-claude-md.py`), `run-verification.py` is the only one that starts another process.
+Of the bundled helper scripts, `run-verification.py` is the only one that runs your project's commands. The only other
+process the rest start is `git`, to read the repository state.
 
 ### Reducing Confirmation Prompts
 
@@ -812,7 +864,6 @@ If you would rather not be asked, grant the permissions yourself in your project
     "allow": [
       "Edit(.sdd/**)",
       "Bash(npm test:*)",
-      "Bash(git ls-files:*)",
       "Bash(git rm:*)",
       "Bash(rm:*)"
     ]
@@ -820,7 +871,7 @@ If you would rather not be asked, grant the permissions yourself in your project
 }
 ```
 
-The last three cover `/task-cleanup`'s step 9, which checks tracking with `git ls-files` and then deletes with `git rm`
+The last two cover `/task-cleanup`'s step 9, which deletes with `git rm`
 (tracked paths) or `rm` (untracked ones). `Bash(rm:*)` allows *any* `rm`, so add it only if that is acceptable to you.
 
 **Use `Edit(<path>)`, not `Write(<path>)`.** `Write(<path>)` is not matched by file permission checks; an
@@ -1024,7 +1075,7 @@ sdd-workflow/
 │   ├── clarification-assistant.md # Specification clarification assistant
 │   ├── front-matter-reviewer.md   # YAML front matter validation agent
 │   ├── implementer.md             # Implementation agent (fresh context, started by implement)
-│   ├── impl-reviewer.md           # Implementation review agent (read-only, started by check-spec)
+│   ├── impl-reviewer.md           # Implementation review agent (read-only, started by check-spec and run-checklist)
 │   ├── readiness-reviewer.md      # Task readiness review agent (read-only, started by task-breakdown)
 │   └── cross-prd-reviewer.md      # Cross-PRD consistency review agent
 ├── shared/                        # Support files shared by skills and agents
@@ -1038,7 +1089,8 @@ sdd-workflow/
 │   ├── sdd-init/                  # AI-SDD workflow initialization
 │   ├── constitution/              # Project constitution management
 │   ├── constitution-validate/     # Constitution compliance check (forked context; called by /constitution validate)
-│   ├── generate-spec/             # Specification/design document generation
+│   ├── generate-spec/             # Specification generation
+│   ├── generate-design-draft/     # Ticket design draft generation
 │   ├── generate-prd/              # PRD generation
 │   ├── check-spec/                # Consistency check
 │   ├── task-breakdown/            # Task breakdown
@@ -1075,13 +1127,16 @@ sdd-workflow/
 ├── hooks/
 │   └── hooks.json                 # Hooks configuration
 ├── scripts/
+│   ├── run-python.sh              # Hook launcher (finds Python 3)
 │   ├── session-start.py           # Session start initialization script
 │   ├── user-prompt-submit.py      # Vibe Coding signal detection
 │   ├── pre-tool-use.py            # .sdd/ file naming validation, CONSTITUTION injection
+│   ├── pre-agent-implementer.py   # Denies starting implementer without an approved plan
 │   ├── post-tool-use.py           # Document update omission detection
 │   ├── sdd_index.py               # Structured index generation for .sdd/ documents
 │   ├── hook_common.py             # Shared: stdin/stdout, path resolution, .sdd-config loading
 │   ├── fm_parser.py               # Shared: front matter detection and parsing
+│   ├── plan_check.py              # Shared: is an approved plan recorded for the ticket?
 │   ├── laws_header.py             # Shared: Bend law-file conventions (proof gate)
 │   ├── naming.py                  # Shared: naming convention validation, document type detection
 │   ├── doc_walker.py              # Shared: target document traversal, design doc lookup

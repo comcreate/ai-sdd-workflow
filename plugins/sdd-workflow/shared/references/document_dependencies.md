@@ -14,7 +14,8 @@ task/{ticket-number}/design-draft.md → adr/{feature}.md
 - `CONSTITUTION.md`: Project principles (top-level, all documents must comply)
 - `requirement/`: PRD/Requirements documents (created following CONSTITUTION)
 - `specification/*_spec.md`: Abstract specifications (derived from requirements)
-- `task/{ticket-number}/design-draft.md`: Technical design draft (detailed from specifications, temporary)
+- `task/{ticket-number}/design-draft.md`: Technical design draft (detailed from specifications, temporary). It is one form of the plan
+  and is optional: an approved plan recorded in the implementation log takes its place (see `approved_plan.md`)
 - `Implementation`: Source code (implemented according to tasks/designs)
 - `adr/{feature}.md`: Decision log (rationale extracted from design-draft.md before it is deleted, persistent)
 

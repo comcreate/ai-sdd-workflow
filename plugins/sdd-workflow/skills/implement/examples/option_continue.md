@@ -6,6 +6,6 @@
 
 Behavior:
 
-- Load progress from tasks.md and the answers in the implementation log's "Stop Points and Decisions"
+- Load progress from tasks.md (or, without one, the implementation log) and the answers in the implementation log's "Stop Points and Decisions"
 - Resume from first incomplete task
 - Preserve implementation log

@@ -184,7 +184,7 @@ def run_command(command: str, cwd: Path) -> dict:
 
 # --- proof category (Bend proof gate) ----------------------------------------
 #
-# Decision table: proof-gate_spec.md 3.1.1 (row numbers below refer to it).
+# Decision table: proof-gate_spec.md 4.1.1 (row numbers below refer to it).
 
 BENDTT_INFRA_MARKER = "BendTT infrastructure"
 ALL_PROOFS_CHECK = "ALL PROOFS CHECK"

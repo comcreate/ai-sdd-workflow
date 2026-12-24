@@ -5,7 +5,7 @@ Single source of truth for the leading-comment conventions (``# spec:`` /
 approval to the law text, the import allowlist, and the ``law`` declaration
 check. Consumed by run-verification.py (proof category) and post-tool-use.py.
 
-The conventions themselves are defined in proof-gate_spec.md (FR-004 / FR-005)
+The conventions themselves are defined in proof-gate_spec.md (SPEC_IR_006_02 / SPEC_FR_006_04 / SPEC_NFR_006_02)
 and design-draft §5.4; keep this module the only place that encodes them.
 """
 

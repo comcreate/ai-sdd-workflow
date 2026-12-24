@@ -1,5 +1,7 @@
 # Execution Rules per Phase
 
+Without a tasks.md, read "tasks.md" below as the task list in the implementation log.
+
 ## Phase 1: Setup
 
 ```
@@ -38,7 +40,7 @@
 ## Phase 4: Integration
 
 ```
-1. Check how the new code joins the existing code (design draft)
+1. Check how the new code joins the existing code (the plan)
 2. Write the integration tests between modules
 3. Implement the integration with the existing code
 4. Run the integration tests and make them pass (Green)

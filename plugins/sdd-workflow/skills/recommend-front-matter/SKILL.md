@@ -1,6 +1,6 @@
 ---
 name: recommend-front-matter
-description: "Scan existing AI-SDD documents (including ADR decision logs) and recommend YAML front matter additions"
+description: "Scan existing AI-SDD documents (including ADRs) and recommend YAML front matter additions. Not for validating front matter that already exists."
 argument-hint: "[--apply] [--ci]"
 license: MIT
 user-invocable: true

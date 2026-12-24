@@ -12,7 +12,11 @@ from pathlib import Path
 
 # Shared modules live in plugins/sdd-workflow/scripts (three levels up + scripts).
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-from hook_common import resolve_project_root  # noqa: E402
+from hook_common import (  # noqa: E402
+    load_sdd_paths,
+    read_sdd_config_json,
+    resolve_project_root,
+)
 from env_export import rewrite_exports  # noqa: E402
 from fm_parser import parse_front_matter, split_front_matter  # noqa: E402
 
@@ -30,27 +34,18 @@ def get_project_root() -> Path:
 def read_config(project_root: Path) -> dict:
     """Read .sdd-config.json (paths only).
 
-    Deliberately hard-fails when the file is absent, unlike
-    hook_common.resolve_lang_and_root's lenient fallback (used by e.g.
-    generate-prd/generate-spec's prepare-*.py). Those commands proceed with a
-    working default layout when the config is missing; this one exists
-    specifically to validate that the project's setup is correct, so silently
-    assuming defaults here would hide the very misconfiguration `/constitution
-    validate` is meant to surface.
+    A missing, empty or invalid config falls back to the default layout, the
+    same as hook_common.load_sdd_paths (constitution-management spec FR-011 /
+    PRD DC_002).
     """
-    config_file = project_root / ".sdd-config.json"
-    if not config_file.exists():
-        print("ERROR: .sdd-config.json not found", file=sys.stderr)
-        sys.exit(1)
-
-    with open(config_file, "r", encoding="utf-8") as f:
-        config = json.load(f)
-
-    directories = config.get("directories", {})
+    raw = read_sdd_config_json(str(project_root))
+    if not isinstance(raw, dict):
+        raw = {}
+    paths = load_sdd_paths(str(project_root), raw)
     return {
-        "root": config.get("root", ".sdd"),
-        "requirement": directories.get("requirement", "requirement"),
-        "specification": directories.get("specification", "specification"),
+        "root": paths.root,
+        "requirement": paths.requirement_dir,
+        "specification": paths.specification_dir,
     }
 
 

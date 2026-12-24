@@ -16,6 +16,8 @@ CONSTITUTION.md principles as additionalContext. To avoid context bloat:
 - the injected text is truncated to CONSTITUTION_MAX_CHARS
 """
 
+import json
+import os
 import re
 import sys
 import tempfile
@@ -27,6 +29,7 @@ from hook_common import (  # noqa: E402
     codex_patch_paths,
     emit_additional_context,
     emit_permission_deny,
+    get_claude_project_root,
     get_project_root,
     is_within_project,
     load_naming_ignore_patterns,
@@ -35,6 +38,7 @@ from hook_common import (  # noqa: E402
     read_stdin_json,
     relative_to_project,
     resolve_project_root,
+    run_failopen,
 )
 from naming import validate_naming  # noqa: E402,F401
 
@@ -88,6 +92,43 @@ def maybe_inject_constitution(rel_path: str, project_root: str, sdd_root: str, s
     )
 
 
+_TARGETS: list = []  # raw target paths of this call, set by main() for the error path
+
+
+_PROJECT_ROOT: list = []  # project root main() decided on (same base as the normal path)
+
+
+def _project_dir() -> str:
+    if _PROJECT_ROOT:
+        return _PROJECT_ROOT[0]
+    return os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+
+
+def _sdd_root_candidates() -> list:
+    """`.sdd` plus the raw `root` of .sdd-config.json, read tolerantly (no validation)."""
+    roots = [".sdd"]
+    try:
+        raw = json.loads((Path(_project_dir()) / ".sdd-config.json").read_text(encoding="utf-8"))
+        root = raw.get("root")
+        if isinstance(root, str) and root.strip():
+            roots.append(os.path.normpath(root.strip()).replace("\\", "/"))
+    except Exception:  # noqa: BLE001
+        pass
+    return roots
+
+
+def _under_sdd_root(path: str, roots: list) -> bool:
+    """True if `path` is inside the project and starts with one of the roots."""
+    try:
+        rel = relative_to_project(path, _project_dir())
+    except Exception:  # noqa: BLE001
+        return False
+    if not rel:
+        return False  # outside the project: the hook does not cover it
+    rel = rel.replace("\\", "/")
+    return any(r not in ("", ".") and (rel == r or rel.startswith(r.rstrip("/") + "/")) for r in roots)
+
+
 def main() -> None:
     payload = read_stdin_json()
     cwd = get_project_root(payload)
@@ -97,8 +138,11 @@ def main() -> None:
             return
         file_paths = codex_patch_paths(payload, include_removed=False)
     else:
-        project_root = cwd
+        # cwd は cd に追従するため、プロジェクトルートには CLAUDE_PROJECT_DIR を使う（#442）。
+        project_root = get_claude_project_root(payload)
         file_paths = [payload.get("tool_input", {}).get("file_path", "")]
+    _PROJECT_ROOT[:] = [project_root]
+    _TARGETS[:] = [p for p in file_paths if p]
 
     # プロジェクト外のファイルは既存フックと同様に対象外とする。
     rel_paths = []
@@ -123,14 +167,43 @@ def main() -> None:
             emit_permission_deny("PreToolUse", error)
             return
 
-    for rel_path in rel_paths:
-        path = Path(rel_path)
-        if path.suffix in SOURCE_EXTENSIONS and not path.is_relative_to(paths.root):
-            maybe_inject_constitution(
-                rel_path, project_root, paths.root, payload.get("session_id", ""),
+    # Injection is not enforcement: an internal error here must not stop the
+    # tool call (#445). The naming deny above stays fail-closed.
+    def inject() -> None:
+        for rel_path in rel_paths:
+            path = Path(rel_path)
+            if path.suffix in SOURCE_EXTENSIONS and not path.is_relative_to(paths.root):
+                maybe_inject_constitution(
+                    rel_path, project_root, paths.root, payload.get("session_id", ""),
+                )
+                break
+
+    run_failopen(inject, "pre-tool-use CONSTITUTION injection")
+
+
+def main_failclosed() -> None:
+    """Run main(); turn an internal error into exit 2 (a real block) when it matters.
+
+    Claude Code treats exit 1 (what an uncaught Python exception gives) as a
+    non-blocking error and lets the tool call run, so only exit 2 keeps the
+    naming deny fail-closed (verified on Claude Code 2.1.352). The block is
+    limited to writes under the SDD root (`.sdd` or the configured `root`), where the naming check applies
+    (or a target we could not determine). An error while handling any other
+    file (e.g. a broken config) only warns, so it never freezes unrelated edits.
+    """
+    try:
+        main()
+    except Exception as e:  # noqa: BLE001
+        detail = f"{type(e).__name__}: {e}"
+        if not _TARGETS or any(_under_sdd_root(p, _sdd_root_candidates()) for p in _TARGETS):
+            print(
+                f"[AI-SDD] pre-tool-use naming check failed internally and blocked "
+                f"the write under the SDD root ({detail}). Check .sdd-config.json and the hook.",
+                file=sys.stderr,
             )
-            break
+            sys.exit(2)
+        print(f"[AI-SDD] Warning: pre-tool-use failed and was skipped ({detail})", file=sys.stderr)
 
 
 if __name__ == "__main__":
-    main()
+    main_failclosed()

@@ -3,6 +3,11 @@
 This document defines the markdown structure that `analyze-requirements` must return.
 
 ```markdown
+## Business Context
+
+Why the feature is needed (whose problem it solves) and the outcome it should achieve. `finalize-prd` builds
+Background and Purpose from this block.
+
 ## User Requirements (UR)
 
 | ID     | Requirement                                | Priority | Risk   |

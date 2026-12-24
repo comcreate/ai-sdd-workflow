@@ -1,6 +1,6 @@
 ---
 name: draft-laws
-description: "Draft Bend laws (LAWS.bend) and differential pytest cases from a spec for human approval, then write the reference model and proofs once approved; classify existing laws for migration. Never writes approval lines."
+description: "Drafts Bend laws (LAWS.bend) and differential pytest cases from a spec for approval, then writes the model and proofs; classifies laws for migration. Never writes approval lines."
 argument-hint: "<draft|model|migrate> <feature-name> [--ticket <number>] [--overwrite]"
 arguments: [subcommand, feature-name]
 license: MIT

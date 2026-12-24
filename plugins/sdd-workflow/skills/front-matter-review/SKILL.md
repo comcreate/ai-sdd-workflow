@@ -1,6 +1,6 @@
 ---
 name: front-matter-review
-description: "Validation procedure and checklists for YAML front matter in AI-SDD documents (common fields, per-type fields, ADR file-level supersede pointers, laws pointers, cross-reference integrity, id uniqueness) and the report format. Preloaded by the front-matter-reviewer agent through its skills field; not invoked directly."
+description: "YAML front matter validation checklists and report format, preloaded by the front-matter-reviewer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep

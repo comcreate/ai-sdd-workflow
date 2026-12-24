@@ -1,5 +1,7 @@
 # Front Matter Reviewer Usage Examples
 
+> The agent name below is an internal implementation detail and may be renamed. Users call a skill such as `/check-spec` or `/recommend-front-matter`; these invocations show how a skill calls the agent.
+
 ## Single document validation
 
 front-matter-reviewer .sdd/requirement/user-login.md

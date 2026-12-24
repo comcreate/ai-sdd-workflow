@@ -125,7 +125,7 @@ Higher priority principles take precedence over lower ones.
 **Verification**:
 
 - [ ] The abstract spec exists under `specification/` (`{feature-name}.md` or `{feature-name}_spec.md`)
-- [ ] The technical design exists as `task/{ticket-number}/design-draft.md` while the ticket is open
+- [ ] A human-approved plan exists before implementation (`task/{ticket-number}/design-draft.md`, or the plan recorded in the implementation log)
 - [ ] The decisions are recorded in `adr/{feature-name}.md` once the ticket is cleaned up
 
 ---

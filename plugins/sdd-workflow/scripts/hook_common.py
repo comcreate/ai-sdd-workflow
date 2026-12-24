@@ -4,13 +4,14 @@ Provides stdin JSON parsing, project root resolution,
 .sdd-config.json loading, and hook output emission.
 """
 
+import io
 import json
 import os
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
 def read_stdin_json() -> Dict[str, Any]:
@@ -66,8 +67,8 @@ def load_or_create_config(config_path: str, default_lang: str) -> Dict[str, Any]
 
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        print(f"[AI-SDD] Warning: .sdd-config.json is invalid JSON ({e}). Using default values.", file=sys.stderr)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        print(f"[AI-SDD] Warning: .sdd-config.json is invalid JSON or not UTF-8 ({e}). Using default values.", file=sys.stderr)
         return {}
 
 
@@ -79,6 +80,22 @@ def get_project_root(payload: Dict[str, Any]) -> str:
     if project_dir:
         return project_dir
     return os.getcwd()
+
+
+def get_claude_project_root(payload: Dict[str, Any]) -> str:
+    """Claude Code フックのプロジェクトルートを返す。
+
+    フックに渡る ``cwd`` は、エージェントの ``cd`` に追従する（Claude Code 2.1.345 で実機確認）。
+    サブディレクトリへ ``cd`` した後に ``cwd`` をプロジェクトルートに使うと、プロジェクト内の
+    ファイルがプロジェクト外に見え、命名規則の拒否や更新漏れの注意が黙って効かなくなる。
+    そのため ``cwd`` ではなく、セッション開始時のプロジェクトを指す ``CLAUDE_PROJECT_DIR`` を
+    優先する。環境変数が無い（または存在しないディレクトリを指す）ときは、``cwd`` を基点に
+    git のトップレベルを探し、それも無ければ ``cwd`` を使う。
+    """
+    project_dir = os.environ.get("CLAUDE_PROJECT_DIR", "")
+    if project_dir and Path(project_dir).is_dir():
+        return project_dir
+    return resolve_project_root(cwd=get_project_root(payload))
 
 
 def codex_patch_paths(payload: Dict[str, Any], *, include_removed: bool) -> List[str]:
@@ -174,7 +191,7 @@ def read_sdd_config_json(project_root: str) -> dict:
         return {}
     try:
         return json.loads(config_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
         return {}
 
 
@@ -228,9 +245,10 @@ def resolve_lang_and_root(project_root: Path) -> Tuple[str, str]:
         try:
             with open(config_file, "r", encoding="utf-8") as f:
                 config = json.load(f)
-            config_lang = config.get("lang") or ""
-            config_root = config.get("root") or ""
-        except (json.JSONDecodeError, OSError):
+            if isinstance(config, dict):
+                config_lang = config.get("lang") or ""
+                config_root = config.get("root") or ""
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError):
             config_lang = ""
             config_root = ""
 
@@ -326,3 +344,33 @@ EXTERNAL_ROOT_WARNING = (
     "AI-SDD-PRINCIPLES.md, UPDATE_REQUIRED.md) and the sync of in-project "
     "AI-SDD settings (.claude/rules/ etc.) were skipped."
 )
+
+
+def run_failopen(func: Callable[[], None], label: str = "hook") -> None:
+    """Run a non-enforcing hook step; on an internal error, log one line and carry on.
+
+    Warning / injection hooks are optional: the session works without them, so a
+    crash there must not reach the user as a traceback or a non-zero exit (#445).
+    The error becomes one stderr line and the hook ends with empty output.
+
+    Never wrap an enforcing step (the naming deny): if that one cannot run, the
+    tool call must stop, as before.
+    """
+    # Buffer stdout so a crash after a partial write still ends with empty output.
+    buf = io.StringIO()
+    real_stdout = sys.stdout
+    sys.stdout = buf
+    try:
+        func()
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        sys.stdout = real_stdout
+        if isinstance(e, SystemExit) and e.code in (0, None):
+            real_stdout.write(buf.getvalue())
+            return
+        detail = f"exit {e.code}" if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+        print(f"[AI-SDD] Warning: {label} failed and was skipped ({detail})", file=sys.stderr)
+    else:
+        sys.stdout = real_stdout
+        real_stdout.write(buf.getvalue())
+    finally:
+        sys.stdout = real_stdout

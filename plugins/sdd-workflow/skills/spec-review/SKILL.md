@@ -1,6 +1,6 @@
 ---
 name: spec-review
-description: "Review perspectives, traceability checks (PRD/spec/design/adr), detection patterns, fix proposal rules and output format for reviewing AI-SDD abstract specs and technical design drafts. Preloaded by the spec-reviewer agent through its skills field; not invoked directly."
+description: "Spec and design draft review perspectives, checks and output format, preloaded by the spec-reviewer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep

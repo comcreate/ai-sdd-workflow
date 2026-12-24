@@ -6,7 +6,7 @@
 |:---|:---|
 | Feature Name | {Feature Name} |
 | Ticket Number | {Ticket Number} |
-| Design Draft | `.sdd/task/{ticket-number}/design-draft.md` |
+| Design Draft (only if there is one) | `.sdd/task/{ticket-number}/design-draft.md` |
 | Created Date | YYYY-MM-DD |
 
 ## Task List
@@ -70,7 +70,7 @@ graph TD
 ## Reference Documents
 
 - Abstract Specification: `.sdd/specification/[{parent-feature}/]{feature-name}_spec.md`
-- Technical Design Draft: `.sdd/task/{ticket-number}/design-draft.md`
+- Technical Design Draft (only if there is one): `.sdd/task/{ticket-number}/design-draft.md`
 
 For hierarchical structure, parent feature uses `index_spec.md`. The design draft is ticket-scoped, so its
 path is the same in both structures

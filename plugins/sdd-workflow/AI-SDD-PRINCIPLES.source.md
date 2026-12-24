@@ -15,6 +15,8 @@ version: "2.3.0"
 
 ---
 
+<!-- SECTION-INDEX -->
+
 ## What is AI-SDD?
 
 AI-SDD (AI-driven Specification-Driven Development) is a development methodology that treats **specifications as
@@ -53,8 +55,8 @@ Specify → Plan → Tasks → Implement & Review
 | Phase                  | Purpose                                                                                     | Deliverables                             |
 |:-----------------------|:----------------------------------------------------------------------------------------------|:------------------------------------------|
 | **Specify**            | Clarify "what to build" and "why to build it." **Exclude technical details**                  | PRD, `*_spec.md`                          |
-| **Plan**               | Consider "how to implement." Architecture design and technology selection                     | `task/{ticket-number}/design-draft.md` (temporary draft) |
-| **Tasks**              | Break down design into independently testable small tasks                                    | Under `task/`                             |
+| **Plan**               | Consider "how to implement." Architecture design and technology selection                     | An approved plan: `task/{ticket-number}/design-draft.md` (temporary draft), or a plan in another form |
+| **Tasks**              | Break down the plan into independently testable small tasks. A separate `tasks.md` is optional | Under `task/`                             |
 | **Implement & Review** | AI executes each task, continuously verifying specification compliance, and records the rationale behind key decisions | Source code, `adr/{feature}.md` |
 
 ## Project Configuration File
@@ -336,7 +338,7 @@ graph RL
 
 **Meaning of Dependency Direction**:
 
-- `Implementation` is created based on `task/` task logs, including the `design-draft.md` produced during the Plan phase
+- `Implementation` is created based on `task/` task logs, including the plan approved during the Plan phase (`design-draft.md`, or the plan recorded in the implementation log)
 - `task/{ticket-number}/design-draft.md` is created referencing `*_spec.md` (concretizing abstract "what"). It is a **temporary draft**, discarded after implementation
 - `adr/` is created by extracting the decision rationale from `task/{ticket-number}/design-draft.md` before it is deleted, and persists as an append-only log
 - `*_spec.md` is created referencing `requirement` (converting business requirements to technical specifications)
@@ -467,15 +469,16 @@ AI-SDD separates four roles:
 
 | Role | Who | Context |
 |:--|:--|:--|
-| **Draft** | The main session running `/generate-prd`, `/generate-spec`, etc. | Holds the project context and the conversation |
+| **Draft** | The main session running `/generate-prd`, `/generate-spec`, `/generate-design-draft`, etc. | Holds the project context and the conversation |
 | **Review** | A review agent started as a new subagent (or a forked check skill) | Sees only the target document paths and the files it reads itself, never the author's conversation |
-| **Implement** | The `implementer` agent started by `/implement` as a new subagent | Sees only the approved design draft, `tasks.md`, the documents they reference and the existing code. It stops and reports where a decision is needed |
-| **Approve** | A human | Decides trade-offs, accepts or rejects the fix proposals, marks the design draft `approved` before implementation starts, and decides whether a spec becomes `approved` |
+| **Implement** | The `implementer` agent started by `/implement` as a new subagent | Sees only the approved plan, `tasks.md` when it exists, the documents they reference and the existing code. It stops and reports where a decision is needed |
+| **Approve** | A human | Decides trade-offs, accepts or rejects the fix proposals, approves the plan before implementation starts, and decides whether a spec becomes `approved` |
 
 - Pass a review agent only the paths of the documents to review, not the author's rationale or conversation excerpts.
   A reviewer that shares the author's history tends to confirm the author's assumptions instead of checking them.
-- Implementation starts only after a human has marked the design draft `status: approved`; the implementer confirms it
-  before changing anything. Whether to start implementing is the human's decision: risk levels, recommended starting
+- Implementation starts only after a human has approved the plan. Its form does not matter: a design draft
+  (`status: approved`), or another plan recorded with the approval in the implementation log. The AI never approves a
+  plan itself, and the implementer confirms the approval before changing anything. Whether to start implementing is the human's decision: risk levels, recommended starting
   phases and clarity scores are guides.
 - When a fresh context cannot be established, the review or implementation stops and reports that it was not run. It
   never continues silently, never implements in place of the implementer, and never returns a partial report that
@@ -532,10 +535,11 @@ spec-reviewer review (Required)
 | Command | Review Agent Called |
 |:--|:--|
 | `/generate-prd` | `prd-reviewer` (auto-executed after PRD generation) |
-| `/generate-spec` | `spec-reviewer` (auto-executed after spec generation and after design generation) |
+| `/generate-spec` | `spec-reviewer` (auto-executed after spec generation) |
+| `/generate-design-draft` | `spec-reviewer` (auto-executed after the design draft is generated) |
 | `/task-breakdown` | `readiness-reviewer` (auto-executed after `tasks.md` is saved) |
 | `/check-spec` | `impl-reviewer` (compares the implementation with the spec and the plan) |
-| `/implement` | `implementer` (implements in a new context after a human has approved the design draft) |
+| `/implement` | `implementer` (implements in a new context after a human has approved the plan) |
 
 **Note**: Review agents are automatically called within generation commands. For manual review, call the respective review agent directly.
 
@@ -589,14 +593,19 @@ Even when user refuses specification creation, ensure minimum guardrails:
 
 Determine required phases and documents based on task nature:
 
-| Task Type               | Required Phases                    | Deliverables                                       |
-|:------------------------|:-----------------------------------|:-----------------------------------------------------|
-| New Feature (Large)     | Specify → Plan → Tasks → Implement | PRD → spec → design (temporary) → task → adr         |
-| New Feature (Small)     | Specify → Plan → Tasks → Implement | spec → design (temporary) → task → adr               |
-| Bug Fix                 | Tasks → Implement                  | task (investigation log) → adr (if a notable decision was made) |
-| Refactoring             | Plan → Tasks → Implement           | design (change plan, temporary) → task → adr         |
-| Breaking Change         | Specify → Plan → Tasks → Implement | PRD update proposal → spec → design (temporary) → task → adr |
-| Technical Investigation | Tasks                              | task (investigation results) only                    |
+| Task Type               | Required Phases                               | Deliverables                                                                                                                                                                  |
+|:------------------------|:----------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| New Feature (Large)     | Specify → Plan → Tasks (optional) → Implement | PRD → spec → approved plan (any format; temporary) → task (optional) → adr                                                                                                    |
+| New Feature (Small)     | Specify → Plan → Tasks (optional) → Implement | spec → approved plan (any format; temporary) → task (optional) → adr                                                                                                          |
+| Bug Fix                 | Plan → Tasks (optional) → Implement           | approved plan (target and verification method are enough when only restoring the spec; temporary) → task (investigation log, optional) → adr (if a notable decision was made) |
+| Refactoring             | Plan → Tasks (optional) → Implement           | approved plan (change plan, any format; temporary) → task (optional) → adr                                                                                                    |
+| Breaking Change         | Specify → Plan → Tasks (optional) → Implement | PRD update proposal → spec → approved plan (any format; temporary) → task (optional) → adr                                                                                    |
+| Technical Investigation | Tasks                                         | task (investigation results) only                                                                                                                                             |
+
+**Plan and Tasks are phases, not files**: every implementation needs a plan a human approved, but its form is free. A
+`design-draft.md` and a `tasks.md` are optional. A Bug Fix needs
+at least an agreement on the target and how to verify it. `/implement` records an approved plan that is not a design
+draft in the implementation log. Decisions worth keeping go to `adr/` in every case.
 
 **Task Scale Criteria**:
 
@@ -622,7 +631,10 @@ Before proposing the change, identify what it affects:
 
 **2. Backward Compatibility Decision**
 
-Choose one of the following and record the choice and its rationale (see step 3):
+Backward compatibility is a trade-off judgment, so a human decides it. The AI presents the impact (step 1) and
+the options below, and stops there; it does not choose one on its own.
+
+The human chooses one of the following, and the choice and its rationale are recorded (see step 3):
 
 | Decision            | Meaning                                                                              |
 |:--------------------|:--------------------------------------------------------------------------------------|

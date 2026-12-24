@@ -1,6 +1,6 @@
 ---
 name: clarification-analysis
-description: "Nine-category ambiguity analysis, 3-level clarity assessment, high-impact question selection (max 5), integration proposals, stop conditions and output formats for clarifying AI-SDD specifications. Preloaded by the clarification-assistant agent through its skills field; not invoked directly."
+description: "Nine-category ambiguity analysis and question rules, preloaded by the clarification-assistant agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep

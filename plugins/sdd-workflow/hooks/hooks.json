@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.py\" --default-lang en"
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run-python.sh\" session-start.py --default-lang en"
           }
         ]
       }
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/user-prompt-submit.py\""
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run-python.sh\" user-prompt-submit.py"
           }
         ]
       }
@@ -26,7 +26,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-tool-use.py\""
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run-python.sh\" pre-tool-use.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run-python.sh\" pre-agent-implementer.py"
           }
         ]
       }
@@ -37,7 +46,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/post-tool-use.py\""
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/run-python.sh\" post-tool-use.py"
           }
         ]
       }

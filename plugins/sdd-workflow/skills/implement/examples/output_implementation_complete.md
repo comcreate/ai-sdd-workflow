@@ -27,7 +27,7 @@ All verification checks passed
 
 ## Design Decisions Recorded
 
-Key decisions noted in `.sdd/task/{ticket}/design-draft.md`, to be appended to
+Key decisions noted in the plan (`.sdd/task/{ticket}/design-draft.md`, or the implementation log), to be appended to
 `.sdd/adr/{feature}.md` by `/task-cleanup {ticket}` before the draft is deleted
 
 ## Next Steps

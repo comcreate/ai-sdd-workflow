@@ -1,6 +1,6 @@
 ---
 name: impl-review
-description: "Review perspectives for checking an implementation against its abstract specs and its approved plan: spec-implementation discrepancies, literal value drift, impl-status classification, whether the change stays within the plan (tasks.md / design draft), and post-implementation checklist items that need reading. Preloaded by the impl-reviewer agent through its skills field; not invoked directly."
+description: "Review perspectives for checking an implementation against its specs and plan, preloaded by the impl-reviewer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep
@@ -185,15 +185,18 @@ A–E and G still run.
 `reason` (`base-missing`, `plan-missing`, `head-changed`, `worktree-changed`, `script-failure`, or "meta.json missing").
 Never treat the change as within the plan.
 If `reason` is `base-missing`, no change list exists: say the start commit's record was not found. If `plan-missing`,
-say tasks.md and the design draft were not found. Skip the rest of this section; Sections A–E and G still run.
+say that no approved plan was found (a design draft, or a plan recorded in the implementation log with its approval), and
+list `plan_excluded` (path and reason) when it is not empty. Skip the rest of this section; Sections A–E and G still run.
 
-**`verified` is true**: compare the change against the plan documents listed in `meta.json` `plan` (tasks.md and the
-design draft) and the documents they reference.
+**`verified` is true**: compare the change against the plan documents listed in `meta.json` `plan` and the
+documents they reference. The script decides which documents are the plan: a design draft, or the implementation log's
+"Approved Plan" (承認された計画) section, and tasks.md when it was made from that plan. When the log is the plan, only that
+section of it is. Never judge from a document in `plan_excluded`; name it in the report with its reason.
 
 | Source | Meaning | How to report |
 |:--|:--|:--|
 | `changed-files.txt`, `changes.diff` | Files and diff since the start commit (staged, unstaged and untracked included) | Match each changed file and each hunk to a task or a design item. A change with no counterpart is **outside the plan**: report it. A change where implementation and spec were both edited consistently is still outside the plan unless the plan names it |
-| `meta.json` `plan` and `log` paths, and the paths in the implementation log's "反映したファイル" / "Reflected files" entries under its stop-point section | Plan documents and the log are rewritten while implementing | Report them separately as "plan documents / implementation log updates". Do not call them outside the plan |
+| `meta.json` `plan`, `plan_excluded` and `log` paths, and the paths in the implementation log's "反映したファイル" / "Reflected files" entries under its stop-point section | Plan documents and the log are rewritten while implementing | Report them separately as "plan documents / implementation log updates". Do not call them outside the plan |
 | `started-dirty.txt`, `started-dirty.diff` | Changes that were already uncommitted when the implementation started | Read them, report them separately as "uncommitted at start". Neither call them outside the plan nor treat them as within it; a human decides |
 | A diff ending with a `[TRUNCATED ...]` marker | The diff exceeded the size limit | Report the cut-off range as "could not be confirmed" |
 
@@ -208,6 +211,6 @@ evidence (file and line). Items that need running something (tests, linters, sca
 
 ## Output
 
-Use `${CLAUDE_PLUGIN_ROOT}/shared/templates/{lang}/impl_review_output.md`. Findings only: never apply fixes, and
+Use `${CLAUDE_PLUGIN_ROOT}/shared/templates/{lang}/impl_review_output.md`. Findings only, plus the "Checked sections" table (every section / requirement ID compared, consistent ones included): never apply fixes, and
 give every fix proposal as a proposal for the caller and the human to decide. When the caller passes `--summary`,
-shorten each finding to a line but keep the severity counts, the downgrade summary and Section F's status.
+shorten each finding to a line but keep the severity counts, the downgrade summary, the "Checked sections" table and Section F's status.

@@ -15,6 +15,16 @@ priority: "medium"
 
 # {Feature Name} Task Breakdown
 
+## Source Plan
+
+> Only when the tasks were made from a plan that is not a design document; otherwise leave this section out. A script
+> compares the text with the approved plan, so copy it unchanged and keep the two marker lines. This is not an approval
+> record.
+
+<!-- plan:start -->
+{The plan's text, unchanged}
+<!-- plan:end -->
+
 ## Task List
 
 ### Phase 1: Foundation
@@ -76,7 +86,7 @@ graph TD
 ## Reference Documents
 
 - Abstract Specification: `${SDD_SPECIFICATION_PATH}/[{parent}/]{feature}_spec.md`
-- Technical Design Draft: `${SDD_TASK_PATH}/{ticket_number}/design-draft.md`
+- Technical Design Draft: `${SDD_TASK_PATH}/{ticket_number}/design-draft.md` (only when there is one; the path of the v4.x `_design.md` when that is the plan)
 
 ※ For hierarchical structure, parent features use `index_spec.md`. The design draft is ticket-scoped, so
 its path is the same in both structures

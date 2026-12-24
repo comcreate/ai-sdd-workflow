@@ -42,7 +42,7 @@ downstream documents.
 prd ← spec (depends-on: ["prd-*"]) ← design (depends-on: ["spec-*"]) ← impl-log (depends-on: ["design-*"])
 ```
 
-- **Implementation Log**: Depends on design (`"design-*"`)
+- **Implementation Log**: Depends on design (`"design-*"`); without a design draft, on the spec (`"spec-*"`)
 
 ## Validation Checklist
 

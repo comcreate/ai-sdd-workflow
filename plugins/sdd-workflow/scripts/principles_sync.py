@@ -39,6 +39,50 @@ def get_plugin_version(plugin_root: str) -> str:
         return ""
 
 
+INDEX_MARKER = "<!-- SECTION-INDEX -->"
+
+
+def iter_headings(text: str, max_level: int = 3):
+    """Yield (line_number, level, title) for ATX headings outside code fences."""
+    fence = None
+    for i, line in enumerate(text.splitlines(), start=1):
+        stripped = line.lstrip()
+        marker = next((m for m in ("```", "~~~") if stripped.startswith(m)), None)
+        if marker:
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            continue
+        if fence:
+            continue
+        m = re.match(r"^(#{2,%d}) (.+?)\s*$" % max_level, line)
+        if m:
+            yield i, len(m.group(1)), m.group(2)
+
+
+def render_with_index(text: str) -> str:
+    """Replace INDEX_MARKER with a heading index carrying line numbers.
+
+    Line numbers are those of the returned text, so a reader can Read a
+    section by offset without grepping. The block's length depends only on the
+    number of headings, which makes the shift computable up front. Without the
+    marker the text is returned unchanged.
+    """
+    lines = text.split("\n")
+    marker_idx = next((i for i, ln in enumerate(lines) if ln.strip() == INDEX_MARKER), None)
+    if marker_idx is None:
+        return text
+    heads = [h for h in iter_headings(text) if h[0] - 1 != marker_idx]
+    block = ["**Section index** (generated at sync; line numbers are for this file):", ""]
+    block_len = len(block) + len(heads)
+    shift = block_len - 1
+    for num, level, title in heads:
+        line_no = num + shift if num - 1 > marker_idx else num
+        block.append(f"- L{line_no} {'#' * level} {title}")
+    return "\n".join(lines[:marker_idx] + block + lines[marker_idx + 1:])
+
+
 def sync_principles_file(plugin_root: str, sdd_dir: str, plugin_version: str) -> None:
     source = Path(plugin_root) / "AI-SDD-PRINCIPLES.source.md"
     target = Path(sdd_dir) / "AI-SDD-PRINCIPLES.md"
@@ -49,7 +93,7 @@ def sync_principles_file(plugin_root: str, sdd_dir: str, plugin_version: str) ->
 
     if plugin_version:
         try:
-            content = source.read_text(encoding="utf-8")
+            content = render_with_index(source.read_text(encoding="utf-8"))
             content = re.sub(r"^version:.*$", f'version: "{plugin_version}"', content, flags=re.MULTILINE)
             tmp_path = target.with_name(target.name + ".tmp")
             tmp_path.write_text(content, encoding="utf-8")
@@ -59,7 +103,12 @@ def sync_principles_file(plugin_root: str, sdd_dir: str, plugin_version: str) ->
             print("[AI-SDD] Warning: Failed to update version. Copying without version info.", file=sys.stderr)
             shutil.copy2(source, target)
     else:
-        shutil.copy2(source, target)
+        try:
+            tmp_path = target.with_name(target.name + ".tmp")
+            tmp_path.write_text(render_with_index(source.read_text(encoding="utf-8")), encoding="utf-8")
+            tmp_path.replace(target)
+        except OSError:
+            shutil.copy2(source, target)
         print("[AI-SDD] AI-SDD-PRINCIPLES.md copied (version unknown).")
 
 

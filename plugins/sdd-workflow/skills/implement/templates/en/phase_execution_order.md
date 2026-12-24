@@ -32,7 +32,7 @@ For each phase:
    a. Check task details
    b. Refer to design/spec docs for implementation
    c. Follow TDD approach
-   d. Mark [x] in tasks.md after completion
+   d. Mark [x] in tasks.md after completion (no tasks.md: update the implementation log)
 3. Run tests after phase completion
 4. Move to next phase if all tests pass
 ````

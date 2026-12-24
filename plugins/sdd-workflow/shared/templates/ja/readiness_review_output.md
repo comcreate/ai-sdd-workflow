@@ -3,7 +3,7 @@
 ### 対象
 
 - tasks.md: `${SDD_TASK_PATH}/{チケット番号}/tasks.md`
-- 設計の入力: `${SDD_TASK_PATH}/{チケット番号}/design-draft.md`
+- 設計の入力: {設計ドラフトのパス、または「tasks.md の『元にした計画』の節」}
 - 読んだ参照文書: {spec / PRD / adr のパス。なければ「なし」}
 
 ### 判定

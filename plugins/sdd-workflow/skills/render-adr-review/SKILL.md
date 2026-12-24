@@ -1,6 +1,6 @@
 ---
 name: render-adr-review
-description: "Render an ADR decision log (or a spec/design doc's decision-rationale section) into a temporary review HTML, restructured around decision / rationale / rejected alternatives instead of a plain Markdown-to-HTML conversion. Output is a scratch file under .sdd/.cache/, never committed."
+description: "Renders an ADR or a spec's decision-rationale section into a temporary review HTML (decision / rationale / rejected alternatives) under .sdd/.cache/, never committed. Not for editing ADRs."
 argument-hint: "<source-path> [ticket-number]"
 arguments: [source-path, ticket-number]
 license: MIT

@@ -1,6 +1,6 @@
 ---
 name: readiness-review
-description: "Review perspectives for judging whether an implementer can implement from a tasks.md alone, plus the documents it references, without making design decisions: unresolved choices, vague completion criteria, missing or contradictory references, dependency order, task size, and coverage of the design draft. Preloaded by the readiness-reviewer agent through its skills field; not invoked directly."
+description: "Review perspectives for judging whether tasks.md is ready to implement, preloaded by the readiness-reviewer agent."
 license: MIT
 user-invocable: false
 allowed-tools: Read, Glob, Grep
@@ -31,12 +31,14 @@ Paths only. Never rely on anything else the caller says about how or why the tas
 | Item | Meaning |
 |:--|:--|
 | tasks.md path | The task list under review |
-| Design source path | The ticket's `design-draft.md` (or a v4.x persistent `{feature}_design.md`), the document tasks.md was derived from |
+| Design source path (optional) | The ticket's `design-draft.md` (or a v4.x persistent `{feature}_design.md`), the document tasks.md was derived from. Without it, the "Source Plan" (元にした計画) section of tasks.md is the design source |
 | Options | `--lang <lang>`; `--summary` |
 
 The spec and PRD are read as **documents referenced from** the design draft and tasks.md (their paths are written
 there or in their front matter `depends-on`); they are not direct inputs. If the tasks.md path or the design source is
-missing or cannot be read, stop and report the missing input (see the fresh-context rule). Glob and Grep stay inside
+missing or cannot be read, stop and report the missing input (see the fresh-context rule). A tasks.md with neither a
+design source path nor a filled Source Plan section has no design source: that is a missing input. Below, "design draft"
+means whichever of the two applies. Glob and Grep stay inside
 the SDD root and the project's source tree needed to check that referenced files exist.
 
 ## Prerequisites
@@ -73,7 +75,7 @@ a file or behavior that exists, a test that is green. Flag criteria that are sub
 - Every document, file path, requirement ID (FR_xxx / NFR_xxx), module and interface name that tasks.md mentions exists
   in the design draft or the referenced documents, and is spelled the same way (a renamed module or a changed
   signature between tasks.md and the design draft is a contradiction).
-- The design draft's `status` and the references in tasks.md's front matter (`depends-on`) point at the draft you were
+- When a design draft was passed, its `status` and the references in tasks.md's front matter (`depends-on`) point at the draft you were
   given.
 - Referenced files that the task says to "change" exist; files it says to "create" do not already exist unless the
   task says to replace them.

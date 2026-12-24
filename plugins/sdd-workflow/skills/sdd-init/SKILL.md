@@ -1,6 +1,6 @@
 ---
 name: sdd-init
-description: "Initialize AI-SDD in the current project. Generate document templates and set up CLAUDE.md or AGENTS.md for the active client."
+description: "Initialize AI-SDD in the current project: generate document templates and set up CLAUDE.md or AGENTS.md. Only when the user runs /sdd-init; not for ordinary edits."
 argument-hint: "[--ci]"
 license: MIT
 user-invocable: true
@@ -97,7 +97,7 @@ the hook writes.
 | Constitution  | `/constitution` skill's `templates/${SDD_LANG:-en}/constitution_template.md` |
 | PRD           | `/generate-prd` skill's `templates/${SDD_LANG:-en}/prd_template.md`          |
 | Specification | `/generate-spec` skill's `templates/${SDD_LANG:-en}/spec_template.md`        |
-| Design Doc    | `/generate-spec` skill's `templates/${SDD_LANG:-en}/design_template.md`      |
+| Design Doc    | `/generate-design-draft` skill's `templates/${SDD_LANG:-en}/design_template.md` |
 | ADR           | this skill's `templates/${SDD_LANG:-en}/adr_template.md`                     |
 
 ### Language Configuration
@@ -138,7 +138,7 @@ Execute `${CLAUDE_PLUGIN_ROOT}/skills/sdd-init/scripts/init-structure.py` to per
 3. **Copy Templates** (if not exist):
     - PRD_TEMPLATE.md (from `/generate-prd` skill)
     - SPECIFICATION_TEMPLATE.md (from `/generate-spec` skill)
-    - DESIGN_DOC_TEMPLATE.md (from `/generate-spec` skill)
+    - DESIGN_DOC_TEMPLATE.md (from `/generate-design-draft` skill)
     - ADR_TEMPLATE.md (from this skill's `templates/${SDD_LANG:-en}/adr_template.md`)
     - Note: CONSTITUTION.md is NOT copied - use `/constitution init` to generate a customized version
 
@@ -149,7 +149,7 @@ Execute `${CLAUDE_PLUGIN_ROOT}/skills/sdd-init/scripts/init-structure.py` to per
     - If `.gitignore` does not exist: create it containing only that entry
 
 5. **Cleanup**:
-    - Delete `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/UPDATE_REQUIRED.md` if exists
+    - Delete `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/UPDATE_REQUIRED.md` if exists (in Codex, delete only `UPDATE_REQUIRED_CODEX.md`)
 
 6. **Export Environment Variables** to `$CLAUDE_ENV_FILE`:
     - `SDD_ROOT`, `SDD_LANG`, `SDD_*_DIR`, `SDD_*_PATH`
@@ -201,7 +201,7 @@ Re-running `/sdd-init` on an existing project automatically handles version upgr
 1. **Update CLAUDE.md**: If section title version is older than current plugin version, replace entire section with latest version
 2. **Add Missing Templates**: Copy the latest templates (PRD, Spec, Design, ADR) for the ones not present yet (existing templates are never overwritten, so a customized template survives re-initialization)
 3. **Add the Cache Ignore Rule**: Append `${SDD_ROOT}/.cache/` to `.gitignore` if it is not ignored yet (a project initialized before this rule existed gets it on the next run; a project that already has it is left untouched)
-4. **Cleanup**: Delete `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/UPDATE_REQUIRED.md`, which the SessionStart hook leaves behind when it detects a version mismatch
+4. **Cleanup**: Delete `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/UPDATE_REQUIRED.md` (in Codex, `UPDATE_REQUIRED_CODEX.md` only), which the SessionStart hook leaves behind when it detects a version mismatch
 
 `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/AI-SDD-PRINCIPLES.md` and `.claude/rules/ai-sdd-instructions.md` are **not** written by this command: the SessionStart hook re-syncs both from the installed plugin at every session start (see the Note under "Read AI-SDD Principles Document").
 
@@ -300,8 +300,8 @@ project copy is absent:
 | Project template under `${SDD_ROOT}/` | Read first by                                              |
 |:--------------------------------------|:-----------------------------------------------------------|
 | `PRD_TEMPLATE.md`                     | `/generate-prd` (via `prepare-prd.py`)                     |
-| `SPECIFICATION_TEMPLATE.md`           | `/generate-spec` Phase 1 (via `prepare-spec.py`)           |
-| `DESIGN_DOC_TEMPLATE.md`              | `/generate-spec` Phase 2 (via `prepare-spec.py`)           |
+| `SPECIFICATION_TEMPLATE.md`           | `/generate-spec` (via `prepare-spec.py`)           |
+| `DESIGN_DOC_TEMPLATE.md`              | `/generate-design-draft` (via `prepare-design-draft.py`)   |
 | `ADR_TEMPLATE.md`                     | `/task-cleanup`, when appending decision-log entries       |
 
 This is why re-running `/sdd-init` never overwrites an existing template: editing the copy under
@@ -325,7 +325,7 @@ After Phase 1 and Phase 2 complete:
 
 **Note**: Cleanup is handled by `init-structure.py` (Phase 1).
 
-The script automatically deletes `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/UPDATE_REQUIRED.md` if it exists. This file is created by the `session-start`
+The script automatically deletes `${CLAUDE_PROJECT_DIR}/${SDD_ROOT}/UPDATE_REQUIRED.md` if it exists (with `--codex`, only `UPDATE_REQUIRED_CODEX.md`). This file is created by the `session-start`
 hook when version mismatch is detected, and becomes unnecessary after initialization.
 
 ## Output
